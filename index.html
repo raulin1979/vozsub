@@ -166,6 +166,8 @@
 <canvas id="procCanvas" class="hidden"></canvas>
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<!-- meSpeak (eSpeak JS port) for Web Audio API TTS - works without focus in Brave/Chrome -->
+<script src="https://cdn.jsdelivr.net/npm/mespeak@2.0.0/mespeak.js"></script>
 <script>
 (() => {
   'use strict';
@@ -221,38 +223,109 @@
   // Variable global para evitar que el GC mate la utterance a mitad de frase
   window._ultimaUtterance = null;
 
+  // ==================== Web Audio API TTS (mespeak) ====================
+  let audioCtx = null;
+  let mespeakListo = false;
+  let ttsEngine = 'web-audio'; // 'web-audio' | 'speech-synthesis'
+
+  async function inicializarWebAudioTTS() {
+    if (mespeakListo) return true;
+    try {
+      // Inicializar AudioContext (gesto de usuario = click en botón principal)
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+
+      // Oscilador silencioso para mantener la pestaña activa en segundo plano (Brave/Chrome)
+      // gain = 0.0001 = inaudible, pero mantiene la sesión de audio viva
+      const oscSilencioso = audioCtx.createOscillator();
+      const gainSilencioso = audioCtx.createGain();
+      gainSilencioso.gain.value = 0.0001;
+      oscSilencioso.connect(gainSilencioso).connect(audioCtx.destination);
+      oscSilencioso.frequency.value = 20;
+      oscSilencioso.start();
+      // Guardar referencia para limpiar al cerrar
+      window._oscSilencioso = oscSilencioso;
+      window._gainSilencioso = gainSilencioso;
+
+      // Configurar meSpeak - cargar config y voces desde CDN
+      if (window.meSpeak) {
+        await window.meSpeak.loadConfig('https://cdn.jsdelivr.net/npm/mespeak@2.0.0/mespeak_config.json');
+        await window.meSpeak.loadVoice('https://cdn.jsdelivr.net/npm/mespeak@2.0.0/voices/es.json');
+        await window.meSpeak.loadVoice('https://cdn.jsdelivr.net/npm/mespeak@2.0.0/voices/es-la.json');
+        mespeakListo = true;
+        console.log('[WebAudio TTS] meSpeak inicializado correctamente + audio silencioso activo');
+        return true;
+      }
+      console.warn('[WebAudio TTS] meSpeak no disponible');
+      return false;
+    } catch (e) {
+      console.warn('[WebAudio TTS] Error al inicializar:', e);
+      return false;
+    }
+  }
+
+  async function hablarConWebAudio(texto, esMujer) {
+    if (!mespeakListo || !audioCtx) return false;
+
+    try {
+      // Seleccionar voz: 'es' para hombre, 'es-la' para mujer (latinoamericana, más aguda)
+      const voz = esMujer ? 'es-la' : 'es';
+
+      // Parámetros diferenciados por género (rango meSpeak: pitch 0-99, speed 80-450)
+      const opciones = {
+        pitch: esMujer ? 65 : 35,      // mujer más aguda
+        speed: esMujer ? 160 : 150,    // mujer un poco más rápida
+        volume: Math.round(state.volumen * 100),
+        wordgap: 0
+      };
+
+      // Generar audio con meSpeak (devuelve ArrayBuffer WAV)
+      const buffer = window.meSpeak.generate(texto, {
+        ...opciones,
+        voice: voz
+      });
+
+      if (!buffer || !buffer.length) {
+        console.warn('[WebAudio TTS] Buffer vacío');
+        return false;
+      }
+
+      // Decodificar y reproducir
+      const audioBuffer = await audioCtx.decodeAudioData(buffer.buffer);
+      const source = audioCtx.createBufferSource();
+      source.buffer = audioBuffer;
+      const gain = audioCtx.createGain();
+      gain.gain.value = state.volumen;
+      source.connect(gain).connect(audioCtx.destination);
+
+      // Actualizar estado visual
+      actualizarEstadoVoz('Hablando... (WebAudio)', 'ok');
+
+      source.onended = () => {
+        if (textoActualmenteHablando === texto) {
+          textoActualmenteHablando = '';
+          timestampInicioHabla = 0;
+        }
+        actualizarEstadoVoz('Esperando...', 'muted');
+      };
+
+      // Evitar GC
+      window._ultimaUtterance = source;
+      source.start(0);
+
+      return true;
+    } catch (e) {
+      console.error('[WebAudio TTS] Error:', e);
+      actualizarEstadoVoz('Error WebAudio: ' + e.message, 'danger');
+      return false;
+    }
+  }
+
   // Estado de voz para evitar cancelaciones por OCR fluctuante
   let textoActualmenteHablando = '';
   let timestampInicioHabla = 0;
-
-  // Audio silencioso en bucle para mantener la pestaña activa en segundo plano (Brave/Chrome)
-  let audioSilencioso = null;
-  function activarAudioSilencioso() {
-    try {
-      if (audioSilencioso) return; // ya activo
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      gain.gain.value = 0.0001; // inaudible
-      osc.connect(gain).connect(ctx.destination);
-      osc.frequency.value = 20; // Hz
-      osc.start();
-      audioSilencioso = { ctx, osc, gain };
-      console.log('[AudioSilencioso] Activado - pestaña protegida contra suspensión');
-    } catch (e) {
-      console.warn('[AudioSilencioso] No disponible:', e);
-    }
-  }
-  function desactivarAudioSilencioso() {
-    if (audioSilencioso) {
-      try {
-        audioSilencioso.osc.stop();
-        audioSilencioso.ctx.close();
-      } catch (e) {}
-      audioSilencioso = null;
-      console.log('[AudioSilencioso] Desactivado');
-    }
-  }
 
   // Desbloqueo automático de speechSynthesis en Chrome/Brave cuando la pestaña está en segundo plano
   setInterval(() => {
@@ -369,10 +442,10 @@
   }
 
   function hablarTexto(texto, esMujer) {
-    if (!window.speechSynthesis) return;
+    if (!window.speechSynthesis && !mespeakListo) return;
 
     // 1. NO cancelar si ya está hablando algo similar (> 65%) y lleva < 1.8s
-    if (window.speechSynthesis.speaking && textoActualmenteHablando) {
+    if (textoActualmenteHablando) {
       const sim = secuenciaSimilitud(texto, textoActualmenteHablando);
       const tiempoHablando = performance.now() - timestampInicioHabla;
       if (sim > 0.60 && tiempoHablando < 1800) {
@@ -381,43 +454,57 @@
       }
     }
 
-    // 2. Cancelar solo si es texto distinto o ha pasado suficiente tiempo
-    window.speechSynthesis.cancel();
-    setTimeout(() => {
-      window.speechSynthesis.resume();
-      const u = new SpeechSynthesisUtterance(texto);
-      const voz = esMujer ? state.vozMujer : state.vozHombre;
-      if (voz) u.voice = voz;
-      u.volume = state.volumen;
-      u.rate = esMujer ? 1.15 : 1.0;
-      u.pitch = esMujer ? 1.0 : 0.9;
-      u.lang = 'es-ES';
-
-      // 3. Indicadores visuales onstart/onerror
-      u.onstart = () => {
+    // 2. Intentar Web Audio TTS primero (funciona sin foco)
+    if (ttsEngine === 'web-audio' && mespeakListo && audioCtx) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const ok = hablarConWebAudio(texto, esMujer);
+      if (ok) {
         textoActualmenteHablando = texto;
         timestampInicioHabla = performance.now();
-        actualizarEstadoVoz('Hablando...', 'ok');
-      };
-      u.onend = () => {
-        if (textoActualmenteHablando === texto) {
-          textoActualmenteHablando = '';
-          timestampInicioHabla = 0;
-        }
-        actualizarEstadoVoz('Esperando...', 'muted');
-      };
-      u.onerror = (e) => {
-        console.error('[Voz] Error:', e.error);
-        actualizarEstadoVoz('Error: ' + e.error, 'danger');
-        if (textoActualmenteHablando === texto) {
-          textoActualmenteHablando = '';
-          timestampInicioHabla = 0;
-        }
-      };
+        return;
+      }
+      // Fallback a speechSynthesis si falla
+      console.warn('[Voz] WebAudio falló, usando speechSynthesis');
+    }
 
-      window._ultimaUtterance = u; // Evita que el GC mate la voz a mitad de frase
-      window.speechSynthesis.speak(u);
-    }, 40);
+    // 3. Fallback: speechSynthesis (requiere foco en algunos navegadores)
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+      setTimeout(() => {
+        window.speechSynthesis.resume();
+        const u = new SpeechSynthesisUtterance(texto);
+        const voz = esMujer ? state.vozMujer : state.vozHombre;
+        if (voz) u.voice = voz;
+        u.volume = state.volumen;
+        u.rate = esMujer ? 1.15 : 1.0;
+        u.pitch = esMujer ? 1.0 : 0.9;
+        u.lang = 'es-ES';
+
+        u.onstart = () => {
+          textoActualmenteHablando = texto;
+          timestampInicioHabla = performance.now();
+          actualizarEstadoVoz('Hablando... (Sistema)', 'ok');
+        };
+        u.onend = () => {
+          if (textoActualmenteHablando === texto) {
+            textoActualmenteHablando = '';
+            timestampInicioHabla = 0;
+          }
+          actualizarEstadoVoz('Esperando...', 'muted');
+        };
+        u.onerror = (e) => {
+          console.error('[Voz] Error:', e.error);
+          actualizarEstadoVoz('Error: ' + e.error, 'danger');
+          if (textoActualmenteHablando === texto) {
+            textoActualmenteHablando = '';
+            timestampInicioHabla = 0;
+          }
+        };
+
+        window._ultimaUtterance = u;
+        window.speechSynthesis.speak(u);
+      }, 40);
+    }
   }
 
   function actualizarEstadoVoz(texto, tipo) {
@@ -433,6 +520,16 @@
   volSlider.addEventListener('input', () => {
     state.volumen = parseInt(volSlider.value, 10) / 100;
     volVal.textContent = volSlider.value + ' %';
+  });
+
+  // Selector de motor TTS
+  const ttsEngineSelect = $('ttsEngineSelect');
+  ttsEngineSelect.addEventListener('change', () => {
+    ttsEngine = ttsEngineSelect.value;
+    console.log('[Voz] Motor cambiado a:', ttsEngine);
+    if (ttsEngine === 'web-audio' && !mespeakListo) {
+      inicializarWebAudioTTS();
+    }
   });
 
   // ==================== LIMPIEZA DE TEXTO ====================
@@ -561,22 +658,9 @@
   // ==================== CAPTURA DE PANTALLA ====================
   async function iniciarCaptura() {
     try {
-      // Activar audio silencioso para mantener pestaña viva en segundo plano (Brave/Chrome)
-      activarAudioSilencioso();
-
-      // Desbloquear audio del navegador con gesto directo del usuario (click en botón)
-      if (window.speechSynthesis) {
-        const u = new SpeechSynthesisUtterance('Lector activo');
-        u.volume = 0.01;
-        u.rate = 1.0;
-        u.lang = 'es-ES';
-        window.speechSynthesis.cancel();
-        setTimeout(() => {
-          window.speechSynthesis.resume();
-          window._ultimaUtterance = u;
-          window.speechSynthesis.speak(u);
-        }, 40);
-      }
+      // Inicializar Web Audio TTS (meSpeak) - funciona SIN foco en Brave/Chrome/Edge
+      // Esto incluye: AudioContext + desbloqueo + oscilador silencioso + meSpeak
+      await inicializarWebAudioTTS();
 
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: { cursor: 'never' },
@@ -622,8 +706,6 @@
       state.stream.getTracks().forEach(t => t.stop());
       state.stream = null;
     }
-    // Desactivar audio silencioso al detener
-    desactivarAudioSilencioso();
 
     btnStart.classList.remove('hidden');
     btnStop.classList.add('hidden');
@@ -800,6 +882,13 @@
     if (state.videoTrack) state.videoTrack.stop();
     if (state.stream) state.stream.getTracks().forEach(t => t.stop());
     if (state.worker) state.worker.terminate();
+    // Limpiar oscilador silencioso
+    if (window._oscSilencioso) {
+      try { window._oscSilencioso.stop(); } catch (e) {}
+    }
+    if (audioCtx) {
+      try { audioCtx.close(); } catch (e) {}
+    }
   });
 
   // Inicializar render de personajes al cargar
