@@ -131,12 +131,20 @@
       <input id="threshSlider" type="range" min="170" max="250" value="215">
     </div>
     <div class="row">
-      <label>Posición vertical Y (<span id="yVal">82 %</span>)</label>
+      <label>Izquierda L (<span id="lVal">10 %</span>)</label>
+      <input id="lSlider" type="range" min="0" max="100" value="10">
+    </div>
+    <div class="row">
+      <label>Ancho W (<span id="wVal">80 %</span>)</label>
+      <input id="wSlider" type="range" min="0" max="100" value="80">
+    </div>
+    <div class="row">
+      <label>Arriba Y (<span id="yVal">82 %</span>)</label>
       <input id="ySlider" type="range" min="0" max="100" value="82">
     </div>
     <div class="row">
-      <label>Desplazamiento horizontal X (<span id="xVal">8 %</span>)</label>
-      <input id="xSlider" type="range" min="0" max="100" value="8">
+      <label>Alto H (<span id="hVal">15 %</span>)</label>
+      <input id="hSlider" type="range" min="0" max="100" value="15">
     </div>
     <div class="row">
       <label>Encuadre rápido</label>
@@ -199,9 +207,12 @@
     vozMujer: null,
     volumen: 1,
     umbral: 215,
+    encuadreL: 10,
+    encuadreW: 80,
     encuadreY: 82,
-    encuadreX: 8,
+    encuadreH: 15,
     encuadreModo: 'personalizado',
+    tiempoUltimoSubtitulo: 0,
     config: {
       personajes: {
         'lucia:': 'femenino',
@@ -223,8 +234,14 @@
   const volVal = $('volVal');
   const threshSlider = $('threshSlider');
   const threshVal = $('threshVal');
+  const lSlider = $('lSlider');
+  const lVal = $('lVal');
+  const wSlider = $('wSlider');
+  const wVal = $('wVal');
   const ySlider = $('ySlider');
   const yVal = $('yVal');
+  const hSlider = $('hSlider');
+  const hVal = $('hVal');
   const xSlider = $('xSlider');
   const xVal = $('xVal');
   const encuadrePreset = $('encuadrePreset');
@@ -307,10 +324,10 @@
 
     const mismaVoz = !state.vozHombre || !state.vozMujer || state.vozHombre === state.vozMujer;
     if (mismaVoz) {
-      u.rate = esMujer ? 1.12 : 0.94;
+      u.rate = esMujer ? 1.22 : 1.15;
       u.pitch = esMujer ? 1.18 : 0.70;
     } else {
-      u.rate = esMujer ? 1.10 : 1.0;
+      u.rate = esMujer ? 1.22 : 1.15;
       u.pitch = esMujer ? 1.05 : 0.88;
     }
     return u;
@@ -322,7 +339,13 @@
     if (textoActualmenteHablando) {
       const sim = secuenciaSimilitud(texto, textoActualmenteHablando);
       const tiempoHablando = performance.now() - timestampInicioHabla;
-      if (sim > 0.65 && tiempoHablando < 1800) return;
+      if (tiempoHablando > 400) {
+        window.speechSynthesis.cancel();
+        textoActualmenteHablando = '';
+        timestampInicioHabla = 0;
+      } else if (sim > 0.65 && tiempoHablando < 1800) {
+        return;
+      }
     }
 
     window.speechSynthesis.cancel();
@@ -384,6 +407,22 @@
     threshVal.textContent = state.umbral;
   });
 
+  lSlider?.addEventListener('input', () => {
+    state.encuadreL = parseInt(lSlider.value, 10);
+    lVal.textContent = state.encuadreL + ' %';
+    state.encuadreModo = 'personalizado';
+    encuadrePreset.value = 'personalizado';
+    guardarEncuadre();
+  });
+
+  wSlider?.addEventListener('input', () => {
+    state.encuadreW = parseInt(wSlider.value, 10);
+    wVal.textContent = state.encuadreW + ' %';
+    state.encuadreModo = 'personalizado';
+    encuadrePreset.value = 'personalizado';
+    guardarEncuadre();
+  });
+
   ySlider?.addEventListener('input', () => {
     state.encuadreY = parseInt(ySlider.value, 10);
     yVal.textContent = state.encuadreY + ' %';
@@ -392,9 +431,9 @@
     guardarEncuadre();
   });
 
-  xSlider?.addEventListener('input', () => {
-    state.encuadreX = parseInt(xSlider.value, 10);
-    xVal.textContent = state.encuadreX + ' %';
+  hSlider?.addEventListener('input', () => {
+    state.encuadreH = parseInt(hSlider.value, 10);
+    hVal.textContent = state.encuadreH + ' %';
     state.encuadreModo = 'personalizado';
     encuadrePreset.value = 'personalizado';
     guardarEncuadre();
@@ -403,17 +442,25 @@
   encuadrePreset?.addEventListener('change', () => {
     const p = encuadrePreset.value;
     if (p === 'completo') {
-      state.encuadreY = 0; state.encuadreX = 0;
-      ySlider.value = 0; xSlider.value = 0;
+      state.encuadreL = 10; state.encuadreW = 80;
+      state.encuadreY = 82; state.encuadreH = 15;
+      lSlider.value = 10; wSlider.value = 80;
+      ySlider.value = 82; hSlider.value = 15;
     } else if (p === 'derecha') {
-      state.encuadreY = 0; state.encuadreX = 50;
-      ySlider.value = 0; xSlider.value = 50;
+      state.encuadreL = 55; state.encuadreW = 44;
+      state.encuadreY = 82; state.encuadreH = 14;
+      lSlider.value = 55; wSlider.value = 44;
+      ySlider.value = 82; hSlider.value = 14;
     } else if (p === 'izquierda') {
-      state.encuadreY = 0; state.encuadreX = 0;
-      ySlider.value = 0; xSlider.value = 0;
+      state.encuadreL = 0; state.encuadreW = 100;
+      state.encuadreY = 82; state.encuadreH = 14;
+      lSlider.value = 0; wSlider.value = 100;
+      ySlider.value = 82; hSlider.value = 14;
     }
+    lVal.textContent = state.encuadreL + ' %';
+    wVal.textContent = state.encuadreW + ' %';
     yVal.textContent = state.encuadreY + ' %';
-    xVal.textContent = state.encuadreX + ' %';
+    hVal.textContent = state.encuadreH + ' %';
     state.encuadreModo = p;
     guardarEncuadre();
   });
@@ -435,7 +482,7 @@
   function guardarEncuadre() {
     try {
       localStorage.setItem('lvz_encuadre', JSON.stringify({
-        y: state.encuadreY, x: state.encuadreX, modo: state.encuadreModo
+        l: state.encuadreL, w: state.encuadreW, y: state.encuadreY, h: state.encuadreH, modo: state.encuadreModo
       }));
     } catch (e) {}
   }
@@ -444,13 +491,19 @@
       const raw = localStorage.getItem('lvz_encuadre');
       if (raw) {
         const p = JSON.parse(raw);
+        if (typeof p.l === 'number') state.encuadreL = p.l;
+        if (typeof p.w === 'number') state.encuadreW = p.w;
         if (typeof p.y === 'number') state.encuadreY = p.y;
-        if (typeof p.x === 'number') state.encuadreX = p.x;
+        if (typeof p.h === 'number') state.encuadreH = p.h;
         if (p.modo) state.encuadreModo = p.modo;
+        lSlider.value = state.encuadreL;
+        lVal.textContent = state.encuadreL + ' %';
+        wSlider.value = state.encuadreW;
+        wVal.textContent = state.encuadreW + ' %';
         ySlider.value = state.encuadreY;
         yVal.textContent = state.encuadreY + ' %';
-        xSlider.value = state.encuadreX;
-        xVal.textContent = state.encuadreX + ' %';
+        hSlider.value = state.encuadreH;
+        hVal.textContent = state.encuadreH + ' %';
         encuadrePreset.value = state.encuadreModo;
       }
     } catch (e) {}
@@ -703,9 +756,10 @@
       statusDetail.textContent = 'Descargando idioma español para OCR...';
       state.worker = await window.Tesseract.createWorker('spa', 1, {
         workerPath: './worker.min.js',
+        langPath: './',
         logger: () => {}
       });
-      await state.worker.setParameters({ tessedit_pageseg_mode: '6' });
+      await state.worker.setParameters({ tessedit_pageseg_mode: '6', tessedit_do_invert: '0' });
       tesseractListo = true;
       statusDetail.textContent = 'OCR listo. Pulsa "1. Seleccionar Ventana del Juego".';
     } catch (e) {
@@ -723,16 +777,18 @@
         const w = video.videoWidth;
         const h = video.videoHeight;
 
+        const lPct = state.encuadreL / 100;
+        const wPct = state.encuadreW / 100;
         const yPct = state.encuadreY / 100;
-        const xPct = state.encuadreX / 100;
+        const hPct = state.encuadreH / 100;
+        const left = Math.round(w * lPct);
+        const right = Math.round(w * (lPct + wPct));
         const top = Math.round(h * yPct);
-        const bottom = Math.round(h * (yPct + 0.15));
-        const left = Math.round(w * xPct);
-        const right = Math.round(w * (xPct + 0.84));
+        const bottom = Math.round(h * (yPct + hPct));
         const cropW = right - left;
         const cropH = bottom - top;
 
-        const scale = 2;
+        const scale = 1;
         const procW = cropW * scale;
         const procH = cropH * scale;
 
@@ -767,10 +823,15 @@
             if (esTextoValido(textoParaLeer) && !esTextoBasuraOCR(textoParaLeer, nombre !== null)) {
               let confirmado = nombre !== null;
               if (!confirmado) {
-                if (state.ultimoSubtitulo && secuenciaSimilitud(textoParaLeer, state.ultimoSubtitulo) >= 0.75) {
+                const ahora = performance.now();
+                const palabrasLimpias = textoParaLeer.trim().split(/\s+/).filter(p => /^[.,:;¿?¡!"'()-]*[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]{2,}[.,:;¿?!"'()-]*$/.test(p)).length;
+                const mismo = state.ultimoSubtitulo && secuenciaSimilitud(textoParaLeer, state.ultimoSubtitulo) >= 0.65;
+                const llevaTiempo = state.ultimoSubtitulo && (ahora - state.tiempoUltimoSubtitulo) > 400;
+                if (mismo || llevaTiempo || palabrasLimpias >= 2) {
                   confirmado = true;
                 } else {
                   state.ultimoSubtitulo = textoParaLeer;
+                  state.tiempoUltimoSubtitulo = ahora;
                 }
               }
 
@@ -809,3 +870,4 @@
 
 </body>
 </html>
+
