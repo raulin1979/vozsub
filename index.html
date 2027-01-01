@@ -138,6 +138,9 @@
       <button id="btnTestH" class="btn btn-secondary">Probar Hombre</button>
       <button id="btnTestM" class="btn btn-secondary">Probar Mujer</button>
     </div>
+    <div class="row" style="margin-top:4px;">
+      <span id="estadoVoz" style="font-size:0.75rem; color:var(--muted);">Voz: Esperando...</span>
+    </div>
 
     <div class="muted-note">
       Requiere HTTPS o <code>localhost</code> para usar <code>getDisplayMedia</code>.<br>
@@ -217,6 +220,39 @@
 
   // Variable global para evitar que el GC mate la utterance a mitad de frase
   window._ultimaUtterance = null;
+
+  // Estado de voz para evitar cancelaciones por OCR fluctuante
+  let textoActualmenteHablando = '';
+  let timestampInicioHabla = 0;
+
+  // Audio silencioso en bucle para mantener la pestaña activa en segundo plano (Brave/Chrome)
+  let audioSilencioso = null;
+  function activarAudioSilencioso() {
+    try {
+      if (audioSilencioso) return; // ya activo
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.value = 0.0001; // inaudible
+      osc.connect(gain).connect(ctx.destination);
+      osc.frequency.value = 20; // Hz
+      osc.start();
+      audioSilencioso = { ctx, osc, gain };
+      console.log('[AudioSilencioso] Activado - pestaña protegida contra suspensión');
+    } catch (e) {
+      console.warn('[AudioSilencioso] No disponible:', e);
+    }
+  }
+  function desactivarAudioSilencioso() {
+    if (audioSilencioso) {
+      try {
+        audioSilencioso.osc.stop();
+        audioSilencioso.ctx.close();
+      } catch (e) {}
+      audioSilencioso = null;
+      console.log('[AudioSilencioso] Desactivado');
+    }
+  }
 
   // Desbloqueo automático de speechSynthesis en Chrome/Brave cuando la pestaña está en segundo plano
   setInterval(() => {
@@ -332,8 +368,20 @@
     loadVoices();
   }
 
-  function hablar(texto, esMujer) {
+  function hablarTexto(texto, esMujer) {
     if (!window.speechSynthesis) return;
+
+    // 1. NO cancelar si ya está hablando algo similar (> 65%) y lleva < 1.8s
+    if (window.speechSynthesis.speaking && textoActualmenteHablando) {
+      const sim = secuenciaSimilitud(texto, textoActualmenteHablando);
+      const tiempoHablando = performance.now() - timestampInicioHabla;
+      if (sim > 0.60 && tiempoHablando < 1800) {
+        console.log('[Voz] Ignorado (similar a lo que ya suena:', sim.toFixed(2), ', tiempo:', tiempoHablando.toFixed(0), 'ms)');
+        return;
+      }
+    }
+
+    // 2. Cancelar solo si es texto distinto o ha pasado suficiente tiempo
     window.speechSynthesis.cancel();
     setTimeout(() => {
       window.speechSynthesis.resume();
@@ -344,13 +392,43 @@
       u.rate = esMujer ? 1.15 : 1.0;
       u.pitch = esMujer ? 1.0 : 0.9;
       u.lang = 'es-ES';
+
+      // 3. Indicadores visuales onstart/onerror
+      u.onstart = () => {
+        textoActualmenteHablando = texto;
+        timestampInicioHabla = performance.now();
+        actualizarEstadoVoz('Hablando...', 'ok');
+      };
+      u.onend = () => {
+        if (textoActualmenteHablando === texto) {
+          textoActualmenteHablando = '';
+          timestampInicioHabla = 0;
+        }
+        actualizarEstadoVoz('Esperando...', 'muted');
+      };
+      u.onerror = (e) => {
+        console.error('[Voz] Error:', e.error);
+        actualizarEstadoVoz('Error: ' + e.error, 'danger');
+        if (textoActualmenteHablando === texto) {
+          textoActualmenteHablando = '';
+          timestampInicioHabla = 0;
+        }
+      };
+
       window._ultimaUtterance = u; // Evita que el GC mate la voz a mitad de frase
       window.speechSynthesis.speak(u);
     }, 40);
   }
 
-  btnTestH.addEventListener('click', () => hablar('Prueba de voz masculina', false));
-  btnTestM.addEventListener('click', () => hablar('Prueba de voz femenina', true));
+  function actualizarEstadoVoz(texto, tipo) {
+    const estadoEl = document.getElementById('estadoVoz');
+    if (!estadoEl) return;
+    const colores = { ok: 'var(--ok)', danger: 'var(--danger)', muted: 'var(--muted)' };
+    estadoEl.innerHTML = `<span style="color:${colores[tipo] || 'var(--muted)'}">Voz: ${escapeHtml(texto)}</span>`;
+  }
+
+  btnTestH.addEventListener('click', () => hablarTexto('Prueba de voz masculina', false));
+  btnTestM.addEventListener('click', () => hablarTexto('Prueba de voz femenina', true));
 
   volSlider.addEventListener('input', () => {
     state.volumen = parseInt(volSlider.value, 10) / 100;
@@ -483,6 +561,9 @@
   // ==================== CAPTURA DE PANTALLA ====================
   async function iniciarCaptura() {
     try {
+      // Activar audio silencioso para mantener pestaña viva en segundo plano (Brave/Chrome)
+      activarAudioSilencioso();
+
       // Desbloquear audio del navegador con gesto directo del usuario (click en botón)
       if (window.speechSynthesis) {
         const u = new SpeechSynthesisUtterance('Lector activo');
@@ -541,6 +622,9 @@
       state.stream.getTracks().forEach(t => t.stop());
       state.stream = null;
     }
+    // Desactivar audio silencioso al detener
+    desactivarAudioSilencioso();
+
     btnStart.classList.remove('hidden');
     btnStop.classList.add('hidden');
     status.innerHTML = 'Estado: <span class="sub">Detenido</span>';
@@ -689,7 +773,7 @@
             const clave = (nombre || '').toLowerCase();
             const genero = state.config.personajes[clave] || null;
             const esMujer = genero === 'femenino';
-            hablar(textoParaLeer, esMujer);
+            hablarTexto(textoParaLeer, esMujer);
 
             statusDetail.textContent = `"${textoParaLeer}" — ${nombre || '(desconocido)'} — ${lat.toFixed(0)} ms`;
           }
