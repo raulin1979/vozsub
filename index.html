@@ -215,6 +215,9 @@
   const ctxPrev = preview.getContext('2d');
   const ctxProc = procCanvas.getContext('2d');
 
+  // Variable global para evitar que el GC mate la utterance a mitad de frase
+  window._ultimaUtterance = null;
+
   // Desbloqueo automático de speechSynthesis en Chrome/Brave cuando la pestaña está en segundo plano
   setInterval(() => {
     if (window.speechSynthesis && window.speechSynthesis.paused) {
@@ -332,15 +335,18 @@
   function hablar(texto, esMujer) {
     if (!window.speechSynthesis) return;
     window.speechSynthesis.cancel();
-    window.speechSynthesis.resume();
-    const u = new SpeechSynthesisUtterance(texto);
-    const voz = esMujer ? state.vozMujer : state.vozHombre;
-    if (voz) u.voice = voz;
-    u.volume = state.volumen;
-    u.rate = esMujer ? 1.15 : 1.0;
-    u.pitch = esMujer ? 1.0 : 0.9;
-    u.lang = 'es-ES';
-    window.speechSynthesis.speak(u);
+    setTimeout(() => {
+      window.speechSynthesis.resume();
+      const u = new SpeechSynthesisUtterance(texto);
+      const voz = esMujer ? state.vozMujer : state.vozHombre;
+      if (voz) u.voice = voz;
+      u.volume = state.volumen;
+      u.rate = esMujer ? 1.15 : 1.0;
+      u.pitch = esMujer ? 1.0 : 0.9;
+      u.lang = 'es-ES';
+      window._ultimaUtterance = u; // Evita que el GC mate la voz a mitad de frase
+      window.speechSynthesis.speak(u);
+    }, 40);
   }
 
   btnTestH.addEventListener('click', () => hablar('Prueba de voz masculina', false));
@@ -418,11 +424,27 @@
   function extraerHablante(texto) {
     const t = texto.trim().toLowerCase();
     const claves = Object.keys(state.config.personajes);
+
+    // 1. Coincidencia exacta con ':' (caso ideal)
     for (const clave of claves) {
       if (t.startsWith(clave)) {
         return { nombre: clave, resto: texto.slice(clave.length).trim() };
       }
     }
+
+    // 2. OCR a veces confunde ':' por '.', ';', ' ' al final del nombre
+    //    Ej: "Jason Vale." -> primera palabra "Jason" coincide con "jason:"
+    const primeraPalabra = t.split(/[\s.:;]+/)[0];
+    for (const clave of claves) {
+      const nombreBase = clave.replace(':', '').toLowerCase();
+      if (primeraPalabra === nombreBase) {
+        // Quitar el nombre + separador del texto original (preservando mayúsculas/minúsculas originales)
+        const regex = new RegExp(`^${nombreBase}[.:;\\s]+`, 'i');
+        const resto = texto.replace(regex, '').trim();
+        return { nombre: clave, resto };
+      }
+    }
+
     // fallback genérico Nombre: texto
     const m = /^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 _-]{2,22}):\s+(.+)$/.exec(t);
     if (m) return { nombre: null, resto: m[2].trim() };
@@ -461,6 +483,20 @@
   // ==================== CAPTURA DE PANTALLA ====================
   async function iniciarCaptura() {
     try {
+      // Desbloquear audio del navegador con gesto directo del usuario (click en botón)
+      if (window.speechSynthesis) {
+        const u = new SpeechSynthesisUtterance('Lector activo');
+        u.volume = 0.01;
+        u.rate = 1.0;
+        u.lang = 'es-ES';
+        window.speechSynthesis.cancel();
+        setTimeout(() => {
+          window.speechSynthesis.resume();
+          window._ultimaUtterance = u;
+          window.speechSynthesis.speak(u);
+        }, 40);
+      }
+
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: { cursor: 'never' },
         audio: false
