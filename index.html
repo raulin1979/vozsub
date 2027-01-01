@@ -65,7 +65,7 @@
   .btn-secondary:hover:not(:disabled) { background: #3a3d4c; }
 
   .preview-wrap {
-    border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #000;
+    border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff;
     height: 110px; display: flex; align-items: center; justify-content: center;
   }
   #preview { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -97,12 +97,13 @@
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
   .muted-note { font-size: 0.75rem; color: var(--muted); margin-top: 4px; line-height: 1.4; }
 </style>
+<script src="https://jsdelivr.net"></script>
 </head>
 <body>
 
 <header>
   <h1>Lector de Voz IA — Subtítulos en Tiempo Real</h1>
-  <p>OCR en el navegador + síntesis de voz local. 100 % estático, sin backend.</p>
+  <p>OCR en el navegador + síntesis de voz local. Listo para GitHub Pages.</p>
 </header>
 
 <div class="grid">
@@ -119,15 +120,15 @@
     <div class="status" id="status">
       <span>Estado: <span class="sub">Inactivo</span></span>
     </div>
-    <div class="status" id="statusDetail" style="font-size:0.78rem; color:var(--muted);">Cargando OCR local...</div>
+    <div class="status" id="statusDetail" style="font-size:0.78rem; color:var(--muted);">Iniciando motor OCR...</div>
     <div class="status" id="ocrIndicador" style="font-size:0.82rem;">
       <span class="sub">Última frase leída: </span><span id="ocrTexto" style="color:var(--ok); font-weight:600;">—</span>
     </div>
 
     <h2>Ajustes de Captura y Voz</h2>
     <div class="row">
-      <label>Umbral brillo letra (<span id="threshVal">205</span>)</label>
-      <input id="threshSlider" type="range" min="150" max="245" value="205">
+      <label>Umbral brillo letra (<span id="threshVal">215</span>)</label>
+      <input id="threshSlider" type="range" min="170" max="250" value="215">
     </div>
     <div class="row">
       <label>Volumen general (<span id="volVal">100 %</span>)</label>
@@ -142,7 +143,7 @@
     </div>
 
     <div class="muted-note">
-      Consejo: En el selector elige la pestaña <b>"Ventana"</b> o <b>"Pestaña"</b> del juego/vídeo (no "Pantalla completa").
+      En el selector elige <b>"Ventana"</b> o <b>"Pestaña"</b> del vídeo/juego (no "Pantalla completa") para que no corte la mitad izquierda del texto.
     </div>
   </div>
 
@@ -163,7 +164,6 @@
 
 <canvas id="procCanvas" class="hidden"></canvas>
 
-<script src="./tesseract.min.js"></script>
 <script>
 (() => {
   'use strict';
@@ -180,7 +180,7 @@
     vozHombre: null,
     vozMujer: null,
     volumen: 1,
-    umbral: 205,
+    umbral: 215,
     config: {
       personajes: {
         'lucia:': 'femenino',
@@ -306,7 +306,7 @@
       u.onstart = () => {
         textoActualmenteHablando = texto;
         timestampInicioHabla = performance.now();
-        actualizarEstadoVoz(`Hablando (${esMujer ? 'Mujer' : 'Hombre'}, pitch ${u.pitch})`, 'ok');
+        actualizarEstadoVoz(`Hablando (${esMujer ? 'Mujer' : 'Hombre'})`, 'ok');
       };
       u.onend = () => {
         if (textoActualmenteHablando === texto) {
@@ -332,7 +332,7 @@
       try { window.speechSynthesis.resume(); } catch (e) {}
       const u = crearUtterance(texto, esMujer);
       const vNom = u.voice ? u.voice.name : 'Sistema';
-      u.onstart = () => actualizarEstadoVoz(`Prueba ${esMujer ? 'Mujer' : 'Hombre'} (${vNom}, pitch ${u.pitch})`, 'ok');
+      u.onstart = () => actualizarEstadoVoz(`Prueba ${esMujer ? 'Mujer' : 'Hombre'} (${vNom})`, 'ok');
       u.onend = () => actualizarEstadoVoz('Esperando...', 'muted');
       window._ultimaUtterance = u;
       window.speechSynthesis.speak(u);
@@ -457,7 +457,7 @@
     const nLimpias = palabras.filter(p => esPalabraLimpia.test(p)).length;
 
     if (tienePersonaje && nLimpias >= 1) return false;
-    if (nLimpias / palabras.length < 0.60) return true;
+    if (nLimpias / palabras.length < 0.55) return true;
     return false;
   }
 
@@ -515,17 +515,45 @@
     if (state.historial.length > 5) state.historial.shift();
   }
 
-  // ==================== PREPROCESADO OCR (letras negras sobre blanco) ====================
-  function preprocesarSubtitulos(imgData, umbral) {
+  // ==================== FILTRO DE SUBTÍTULOS (Brillo + Contorno oscuro) ====================
+  function preprocesarSubtitulos(imgData, umbral, w, h) {
     const d = imgData.data;
-    for (let i = 0; i < d.length; i += 4) {
+    const mask = new Uint8Array(w * h);
+
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) {
       const r = d[i], g = d[i+1], b = d[i+2];
       const esBlanco = r >= umbral && g >= umbral && b >= umbral;
       const esAmarillo = r >= umbral && g >= (umbral - 25) && b < 140;
-      if (esBlanco || esAmarillo) {
-        d[i] = 0; d[i+1] = 0; d[i+2] = 0; d[i+3] = 255;
-      } else {
-        d[i] = 255; d[i+1] = 255; d[i+2] = 255; d[i+3] = 255;
+      if (esBlanco || esAmarillo) mask[p] = 1;
+    }
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x;
+        const idx = p * 4;
+        let esLetra = false;
+
+        if (mask[p] === 1) {
+          const x0 = Math.max(0, x - 5);
+          const x1 = Math.min(w - 1, x + 5);
+          const y0 = Math.max(0, y - 5);
+          const y1 = Math.min(h - 1, y + 5);
+          for (let ny = y0; ny <= y1 && !esLetra; ny += 2) {
+            for (let nx = x0; nx <= x1; nx += 2) {
+              const nIdx = (ny * w + nx) * 4;
+              if (d[nIdx] < 75 && d[nIdx + 1] < 75 && d[nIdx + 2] < 75) {
+                esLetra = true;
+                break;
+              }
+            }
+          }
+        }
+
+        if (esLetra) {
+          d[idx] = 0; d[idx+1] = 0; d[idx+2] = 0; d[idx+3] = 255;
+        } else {
+          d[idx] = 255; d[idx+1] = 255; d[idx+2] = 255; d[idx+3] = 255;
+        }
       }
     }
     return imgData;
@@ -579,12 +607,14 @@
   let tesseractListo = false;
   async function initTesseract() {
     try {
-      if (typeof Tesseract === 'undefined') {
-        statusDetail.textContent = 'Error: No se encontró tesseract.min.js junto a index.html.';
+      if (typeof window.Tesseract === 'undefined') {
+        statusDetail.textContent = 'Error: No se cargó Tesseract desde CDN. Comprueba tu conexión.';
         return;
       }
-      statusDetail.textContent = 'Iniciando motor OCR...';
-      state.worker = await Tesseract.createWorker('spa', 1, { logger: () => {} });
+      statusDetail.textContent = 'Descargando idioma español para OCR...';
+      state.worker = await window.Tesseract.createWorker('spa', 1, {
+        logger: () => {}
+      });
       await state.worker.setParameters({ tessedit_pageseg_mode: '6' });
       tesseractListo = true;
       statusDetail.textContent = 'OCR listo. Pulsa "1. Seleccionar Ventana del Juego".';
@@ -605,8 +635,8 @@
 
         const top = Math.round(h * 0.82);
         const bottom = Math.round(h * 0.97);
-        const left = Math.round(w * 0.10);
-        const right = Math.round(w * 0.90);
+        const left = Math.round(w * 0.08);
+        const right = Math.round(w * 0.92);
         const cropW = right - left;
         const cropH = bottom - top;
 
@@ -619,7 +649,7 @@
         ctxProc.drawImage(video, left, top, cropW, cropH, 0, 0, procW, procH);
 
         const imgData = ctxProc.getImageData(0, 0, procW, procH);
-        preprocesarSubtitulos(imgData, state.umbral);
+        preprocesarSubtitulos(imgData, state.umbral, procW, procH);
         ctxProc.putImageData(imgData, 0, 0);
 
         preview.width = procW;
