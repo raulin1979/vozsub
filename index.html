@@ -38,9 +38,6 @@
   }
   header p { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
 
-  .grid { display: grid; grid-template-columns: 1fr 320px; gap: 16px; align-items: start; flex: 1; min-height: 0; }
-  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
-
   .panel {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -48,11 +45,11 @@
     padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     min-height: 0;
   }
 
-  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .btn {
     border: none; border-radius: 8px; padding: 10px 18px; font-size: 0.9rem;
     font-weight: 600; cursor: pointer; transition: all 0.15s; white-space: nowrap;
@@ -61,41 +58,20 @@
   .btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
   .btn-danger { background: var(--danger); color: #fff; }
   .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
-  .btn-secondary { background: var(--border); color: var(--text); }
-  .btn-secondary:hover:not(:disabled) { background: #3a3d4c; }
+  .hidden { display: none !important; }
 
   .preview-wrap {
     border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff;
-    height: 110px; display: flex; align-items: center; justify-content: center;
+    height: 120px; display: flex; align-items: center; justify-content: center;
   }
   #preview { width: 100%; height: 100%; object-fit: contain; display: block; }
 
-  .status { font-size: 0.82rem; color: var(--muted); min-height: 1.2em; }
+  .status { font-size: 0.82rem; color: var(--muted); min-height: 1.2em; line-height: 1.4; }
   .status .sub { font-weight: 600; color: var(--text); }
   .status .char { color: #a29bfe; font-weight: 700; }
   .status .lat { color: var(--ok); }
-
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .row label { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
-  input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
-
-  h2 { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 6px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
-
-  .chars-panel { display: flex; flex-direction: column; gap: 10px; }
-  .char-item {
-    display: flex; gap: 8px; align-items: center; border: 1px solid var(--border);
-    border-radius: 6px; padding: 8px; background: #0e0f16;
-  }
-  .char-item input[type=text] { flex: 1; background: #0b0c10; border: 1px solid var(--border); color: var(--text); border-radius: 4px; padding: 6px 8px; font-size: 0.85rem; }
-  .char-item select { background: #0b0c10; border: 1px solid var(--border); color: var(--text); border-radius: 4px; padding: 6px 8px; font-size: 0.85rem; cursor: pointer; }
-  .char-item .btn-remove { background: transparent; color: var(--danger); border: 1px solid var(--danger); border-radius: 4px; padding: 4px 8px; font-size: 0.8rem; cursor: pointer; }
-  .char-item .btn-remove:hover { background: var(--danger); color: #fff; }
-
-  .voices-test { display: flex; gap: 8px; margin-top: 4px; }
-  .hidden { display: none !important; }
   .pulse { animation: pulse 1.5s infinite; }
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
-  .muted-note { font-size: 0.75rem; color: var(--muted); margin-top: 4px; line-height: 1.4; }
 </style>
 <script src="./tesseract.min.js"></script>
 </head>
@@ -106,86 +82,24 @@
   <p>OCR en el navegador + síntesis de voz local. Listo para GitHub Pages.</p>
 </header>
 
-<div class="grid">
-  <div class="panel">
-    <div class="controls">
-      <button id="btnStart" class="btn btn-primary">1. Seleccionar Ventana del Juego</button>
-      <button id="btnStop" class="btn btn-danger hidden">Detener</button>
-    </div>
-
-    <div class="preview-wrap">
-      <canvas id="preview" width="800" height="120"></canvas>
-    </div>
-
-    <div class="status" id="status">
-      <span>Estado: <span class="sub">Inactivo</span></span>
-    </div>
-    <div class="status" id="statusDetail" style="font-size:0.78rem; color:var(--muted);">Iniciando motor OCR...</div>
-    <div class="status" id="ocrIndicador" style="font-size:0.82rem;">
-      <span class="sub">Última frase leída: </span><span id="ocrTexto" style="color:var(--ok); font-weight:600;">—</span>
-    </div>
-
-    <h2>Ajustes de Captura y Voz</h2>
-    <div class="row">
-      <label>Umbral brillo letra (<span id="threshVal">215</span>)</label>
-      <input id="threshSlider" type="range" min="170" max="250" value="215">
-    </div>
-    <div class="row">
-      <label>Izquierda L (<span id="lVal">10 %</span>)</label>
-      <input id="lSlider" type="range" min="0" max="100" value="10">
-    </div>
-    <div class="row">
-      <label>Ancho W (<span id="wVal">80 %</span>)</label>
-      <input id="wSlider" type="range" min="0" max="100" value="80">
-    </div>
-    <div class="row">
-      <label>Arriba Y (<span id="yVal">82 %</span>)</label>
-      <input id="ySlider" type="range" min="0" max="100" value="82">
-    </div>
-    <div class="row">
-      <label>Alto H (<span id="hVal">15 %</span>)</label>
-      <input id="hSlider" type="range" min="0" max="100" value="15">
-    </div>
-    <div class="row">
-      <label>Encuadre rápido</label>
-      <select id="encuadrePreset">
-        <option value="personalizado">Personalizado</option>
-        <option value="completo">Ventana completa</option>
-        <option value="derecha">Mitad derecha</option>
-        <option value="izquierda">Mitad izquierda</option>
-      </select>
-    </div>
-    <div class="row">
-      <label>Volumen general (<span id="volVal">100 %</span>)</label>
-      <input id="volSlider" type="range" min="0" max="100" value="100">
-    </div>
-    <div class="voices-test">
-      <button id="btnTestH" class="btn btn-secondary">Probar Hombre</button>
-      <button id="btnTestM" class="btn btn-secondary">Probar Mujer</button>
-      <button id="btnSimular" class="btn btn-primary">Simular subtítulo</button>
-    </div>
-    <div class="row" style="margin-top:2px;">
-      <span id="estadoVoz" style="font-size:0.75rem; color:var(--muted);">Voz: Cargando...</span>
-    </div>
-
-    <div class="muted-note">
-      En el selector elige <b>"Ventana"</b> o <b>"Pestaña"</b> del vídeo/juego (no "Pantalla completa") para que no corte la mitad izquierda del texto.
-    </div>
+<div class="panel">
+  <div class="controls">
+    <button id="btnStart" class="btn btn-primary">1. Seleccionar Ventana del Juego</button>
+    <button id="btnStop" class="btn btn-danger hidden">Detener</button>
   </div>
 
-  <div class="panel chars-panel">
-    <h2>Personajes</h2>
-    <div id="charsList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
-    <div class="row" style="margin-top:6px;">
-      <input id="charName" type="text" placeholder="Nombre del personaje" style="flex:1;padding:6px 8px;background:#0b0c10;border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:0.85rem;">
-      <select id="charGender" style="padding:6px 8px;background:#0b0c10;border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:0.85rem;">
-        <option value="masculino">Hombre</option>
-        <option value="femenino">Mujer</option>
-      </select>
-      <button id="btnAddChar" class="btn btn-primary" style="padding:6px 12px;font-size:0.8rem;">Añadir</button>
-    </div>
-    <button id="btnResetChars" class="btn btn-secondary" style="margin-top:6px;font-size:0.8rem;">Restaurar predeterminados</button>
+  <div class="preview-wrap">
+    <canvas id="preview" width="800" height="120"></canvas>
   </div>
+
+  <div class="status" id="status">
+    <span>Estado: <span class="sub">Inactivo</span></span>
+  </div>
+  <div class="status" id="statusDetail" style="font-size:0.78rem; color:var(--muted);">Iniciando motor OCR...</div>
+  <div class="status" id="ocrIndicador" style="font-size:0.82rem;">
+    <span class="sub">Última frase leída: </span><span id="ocrTexto" style="color:var(--ok); font-weight:600;">—</span>
+  </div>
+  <div class="status" id="estadoVoz" style="font-size:0.82rem; color:var(--muted);">Voz: Esperando...</div>
 </div>
 
 <canvas id="procCanvas" class="hidden"></canvas>
@@ -202,6 +116,7 @@
     lastText: '',
     historial: [],
     ultimoSubtitulo: '',
+    tiempoUltimoSubtitulo: 0,
     voices: [],
     vozHombre: null,
     vozMujer: null,
@@ -211,8 +126,6 @@
     encuadreW: 80,
     encuadreY: 82,
     encuadreH: 15,
-    encuadreModo: 'personalizado',
-    tiempoUltimoSubtitulo: 0,
     config: {
       personajes: {
         'lucia:': 'femenino',
@@ -230,30 +143,8 @@
   const procCanvas = $('procCanvas');
   const status = $('status');
   const statusDetail = $('statusDetail');
-  const volSlider = $('volSlider');
-  const volVal = $('volVal');
-  const threshSlider = $('threshSlider');
-  const threshVal = $('threshVal');
-  const lSlider = $('lSlider');
-  const lVal = $('lVal');
-  const wSlider = $('wSlider');
-  const wVal = $('wVal');
-  const ySlider = $('ySlider');
-  const yVal = $('yVal');
-  const hSlider = $('hSlider');
-  const hVal = $('hVal');
-  const xSlider = $('xSlider');
-  const xVal = $('xVal');
-  const encuadrePreset = $('encuadrePreset');
-  const btnTestH = $('btnTestH');
-  const btnTestM = $('btnTestM');
-  const btnSimular = $('btnSimular');
   const ocrTexto = $('ocrTexto');
-  const charsList = $('charsList');
-  const charName = $('charName');
-  const charGender = $('charGender');
-  const btnAddChar = $('btnAddChar');
-  const btnResetChars = $('btnResetChars');
+  const estadoVoz = $('estadoVoz');
 
   const ctxPrev = preview.getContext('2d');
   const ctxProc = procCanvas.getContext('2d', { willReadFrequently: true });
@@ -263,10 +154,9 @@
   let timestampInicioHabla = 0;
 
   function actualizarEstadoVoz(texto, tipo) {
-    const estadoEl = $('estadoVoz');
-    if (!estadoEl) return;
+    if (!estadoVoz) return;
     const colores = { ok: 'var(--ok)', danger: 'var(--danger)', muted: 'var(--muted)' };
-    estadoEl.innerHTML = `<span style="color:${colores[tipo] || 'var(--muted)'}">Voz: ${escapeHtml(texto)}</span>`;
+    estadoVoz.innerHTML = `<span style="color:${colores[tipo] || 'var(--muted)'}">Voz: ${escapeHtml(texto)}</span>`;
   }
 
   setInterval(() => {
@@ -283,7 +173,6 @@
     }
     state.voices = window.speechSynthesis.getVoices();
     const es = (v) => v.lang && v.lang.toLowerCase().startsWith('es');
-    const nombresEs = state.voices.filter(es).map(v => v.name);
 
     const mascPrefijos = ['pablo', 'raul', 'jorge', 'alvaro', 'dario', 'david', 'diego', 'carlos', 'male'];
     let vozHombre = null;
@@ -306,8 +195,7 @@
 
     const h = state.vozHombre ? state.vozHombre.name : 'Sistema';
     const m = state.vozMujer ? state.vozMujer.name : 'Sistema';
-    const listaEs = nombresEs.length ? nombresEs.join(', ') : '(solo voz por defecto)';
-    actualizarEstadoVoz(`Detectadas: ${listaEs} | H: ${h} | M: ${m}`, 'muted');
+    actualizarEstadoVoz(`H: ${h} | M: ${m}`, 'muted');
   }
 
   if (window.speechSynthesis) {
@@ -322,14 +210,8 @@
     u.volume = state.volumen;
     u.lang = 'es-ES';
 
-    const mismaVoz = !state.vozHombre || !state.vozMujer || state.vozHombre === state.vozMujer;
-    if (mismaVoz) {
-      u.rate = esMujer ? 1.22 : 1.15;
-      u.pitch = esMujer ? 1.18 : 0.70;
-    } else {
-      u.rate = esMujer ? 1.22 : 1.15;
-      u.pitch = esMujer ? 1.05 : 0.88;
-    }
+    u.rate = esMujer ? 1.25 : 1.18;
+    u.pitch = esMujer ? 1.05 : 0.88;
     return u;
   }
 
@@ -338,12 +220,7 @@
 
     if (textoActualmenteHablando) {
       const sim = secuenciaSimilitud(texto, textoActualmenteHablando);
-      const tiempoHablando = performance.now() - timestampInicioHabla;
-      if (tiempoHablando > 400) {
-        window.speechSynthesis.cancel();
-        textoActualmenteHablando = '';
-        timestampInicioHabla = 0;
-      } else if (sim > 0.65 && tiempoHablando < 1800) {
+      if (sim >= 0.55) {
         return;
       }
     }
@@ -375,205 +252,9 @@
     }, 45);
   }
 
-  function hablarPrueba(texto, esMujer) {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    setTimeout(() => {
-      try { window.speechSynthesis.resume(); } catch (e) {}
-      const u = crearUtterance(texto, esMujer);
-      const vNom = u.voice ? u.voice.name : 'Sistema';
-      u.onstart = () => actualizarEstadoVoz(`Prueba ${esMujer ? 'Mujer' : 'Hombre'} (${vNom})`, 'ok');
-      u.onend = () => actualizarEstadoVoz('Esperando...', 'muted');
-      window._ultimaUtterance = u;
-      window.speechSynthesis.speak(u);
-    }, 45);
-  }
-
-  btnTestH?.addEventListener('click', () => hablarPrueba('Cuenta, ¿qué te toca hoy? ¿Más de lo mismo?', false));
-  btnTestM?.addEventListener('click', () => hablarPrueba('Lanzadera esa. Siempre llega tarde.', true));
-
-  btnSimular?.addEventListener('click', () => {
-    hablarPrueba('Jason: Cuenta, ¿qué te toca hoy? ¿Más de lo mismo?', false);
-    setTimeout(() => hablarPrueba('Lucia: Vamos allá', true), 2500);
-  });
-
-  volSlider?.addEventListener('input', () => {
-    state.volumen = parseInt(volSlider.value, 10) / 100;
-    volVal.textContent = volSlider.value + ' %';
-  });
-
-  threshSlider?.addEventListener('input', () => {
-    state.umbral = parseInt(threshSlider.value, 10);
-    threshVal.textContent = state.umbral;
-  });
-
-  lSlider?.addEventListener('input', () => {
-    state.encuadreL = parseInt(lSlider.value, 10);
-    lVal.textContent = state.encuadreL + ' %';
-    state.encuadreModo = 'personalizado';
-    encuadrePreset.value = 'personalizado';
-    guardarEncuadre();
-  });
-
-  wSlider?.addEventListener('input', () => {
-    state.encuadreW = parseInt(wSlider.value, 10);
-    wVal.textContent = state.encuadreW + ' %';
-    state.encuadreModo = 'personalizado';
-    encuadrePreset.value = 'personalizado';
-    guardarEncuadre();
-  });
-
-  ySlider?.addEventListener('input', () => {
-    state.encuadreY = parseInt(ySlider.value, 10);
-    yVal.textContent = state.encuadreY + ' %';
-    state.encuadreModo = 'personalizado';
-    encuadrePreset.value = 'personalizado';
-    guardarEncuadre();
-  });
-
-  hSlider?.addEventListener('input', () => {
-    state.encuadreH = parseInt(hSlider.value, 10);
-    hVal.textContent = state.encuadreH + ' %';
-    state.encuadreModo = 'personalizado';
-    encuadrePreset.value = 'personalizado';
-    guardarEncuadre();
-  });
-
-  encuadrePreset?.addEventListener('change', () => {
-    const p = encuadrePreset.value;
-    if (p === 'completo') {
-      state.encuadreL = 10; state.encuadreW = 80;
-      state.encuadreY = 82; state.encuadreH = 15;
-      lSlider.value = 10; wSlider.value = 80;
-      ySlider.value = 82; hSlider.value = 15;
-    } else if (p === 'derecha') {
-      state.encuadreL = 55; state.encuadreW = 44;
-      state.encuadreY = 82; state.encuadreH = 14;
-      lSlider.value = 55; wSlider.value = 44;
-      ySlider.value = 82; hSlider.value = 14;
-    } else if (p === 'izquierda') {
-      state.encuadreL = 0; state.encuadreW = 100;
-      state.encuadreY = 82; state.encuadreH = 14;
-      lSlider.value = 0; wSlider.value = 100;
-      ySlider.value = 82; hSlider.value = 14;
-    }
-    lVal.textContent = state.encuadreL + ' %';
-    wVal.textContent = state.encuadreW + ' %';
-    yVal.textContent = state.encuadreY + ' %';
-    hVal.textContent = state.encuadreH + ' %';
-    state.encuadreModo = p;
-    guardarEncuadre();
-  });
-
-  // ==================== PERSONAJES ====================
-  function cargarConfig() {
-    try {
-      const raw = localStorage.getItem('lvz_personajes');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') state.config.personajes = parsed;
-      }
-    } catch (e) {}
-    renderChars();
-  }
-  function guardarConfig() {
-    try { localStorage.setItem('lvz_personajes', JSON.stringify(state.config.personajes)); } catch (e) {}
-  }
-  function guardarEncuadre() {
-    try {
-      localStorage.setItem('lvz_encuadre', JSON.stringify({
-        l: state.encuadreL, w: state.encuadreW, y: state.encuadreY, h: state.encuadreH, modo: state.encuadreModo
-      }));
-    } catch (e) {}
-  }
-  function cargarEncuadre() {
-    try {
-      const raw = localStorage.getItem('lvz_encuadre');
-      if (raw) {
-        const p = JSON.parse(raw);
-        if (typeof p.l === 'number') state.encuadreL = p.l;
-        if (typeof p.w === 'number') state.encuadreW = p.w;
-        if (typeof p.y === 'number') state.encuadreY = p.y;
-        if (typeof p.h === 'number') state.encuadreH = p.h;
-        if (p.modo) state.encuadreModo = p.modo;
-        lSlider.value = state.encuadreL;
-        lVal.textContent = state.encuadreL + ' %';
-        wSlider.value = state.encuadreW;
-        wVal.textContent = state.encuadreW + ' %';
-        ySlider.value = state.encuadreY;
-        yVal.textContent = state.encuadreY + ' %';
-        hSlider.value = state.encuadreH;
-        hVal.textContent = state.encuadreH + ' %';
-        encuadrePreset.value = state.encuadreModo;
-      }
-    } catch (e) {}
-  }
-
-  function renderChars() {
-    charsList.innerHTML = '';
-    for (const [nombre, genero] of Object.entries(state.config.personajes)) {
-      const div = document.createElement('div');
-      div.className = 'char-item';
-      div.innerHTML = `
-        <input type="text" value="${escapeHtml(nombre.replace(':', ''))}" data-orig="${escapeHtml(nombre)}">
-        <select>
-          <option value="masculino" ${genero === 'masculino' ? 'selected' : ''}>Hombre</option>
-          <option value="femenino" ${genero === 'femenino' ? 'selected' : ''}>Mujer</option>
-        </select>
-        <button class="btn-remove">Eliminar</button>
-      `;
-      const inp = div.querySelector('input');
-      const sel = div.querySelector('select');
-      const rem = div.querySelector('.btn-remove');
-      div.dataset.orig = nombre;
-
-      inp.addEventListener('change', () => {
-        const nuevo = inp.value.trim().toLowerCase() + ':';
-        if (nuevo === ':') return;
-        delete state.config.personajes[div.dataset.orig];
-        state.config.personajes[nuevo] = sel.value;
-        div.dataset.orig = nuevo;
-        guardarConfig();
-      });
-      sel.addEventListener('change', () => {
-        const nuevo = inp.value.trim().toLowerCase() + ':';
-        delete state.config.personajes[div.dataset.orig];
-        state.config.personajes[nuevo] = sel.value;
-        div.dataset.orig = nuevo;
-        guardarConfig();
-      });
-      rem.addEventListener('click', () => {
-        delete state.config.personajes[div.dataset.orig];
-        guardarConfig();
-        renderChars();
-      });
-      charsList.appendChild(div);
-    }
-  }
-
   function escapeHtml(t) {
     return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"'"}[c]));
   }
-
-  btnAddChar?.addEventListener('click', () => {
-    const n = charName.value.trim().toLowerCase();
-    if (!n) return;
-    state.config.personajes[n + ':'] = charGender.value;
-    guardarConfig();
-    renderChars();
-    charName.value = '';
-  });
-
-  btnResetChars?.addEventListener('click', () => {
-    state.config.personajes = {
-      'lucia:': 'femenino',
-      'jason:': 'masculino',
-      'brian:': 'masculino',
-      'lori:': 'femenino'
-    };
-    guardarConfig();
-    renderChars();
-  });
 
   // ==================== LIMPIEZA Y FILTROS ====================
   const BUTTONS_TO_IGNORE = [
@@ -750,7 +431,7 @@
   async function initTesseract() {
     try {
       if (typeof window.Tesseract === 'undefined') {
-        statusDetail.textContent = 'Error: No se cargó Tesseract desde CDN. Comprueba tu conexión.';
+        statusDetail.textContent = 'Error: No se cargó Tesseract localmente.';
         return;
       }
       statusDetail.textContent = 'Descargando idioma español para OCR...';
@@ -821,23 +502,8 @@
             `;
 
             if (esTextoValido(textoParaLeer) && !esTextoBasuraOCR(textoParaLeer, nombre !== null)) {
-              let confirmado = nombre !== null;
-              if (!confirmado) {
-                const ahora = performance.now();
-                const palabrasLimpias = textoParaLeer.trim().split(/\s+/).filter(p => /^[.,:;¿?¡!"'()-]*[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]{2,}[.,:;¿?!"'()-]*$/.test(p)).length;
-                const mismo = state.ultimoSubtitulo && secuenciaSimilitud(textoParaLeer, state.ultimoSubtitulo) >= 0.65;
-                const llevaTiempo = state.ultimoSubtitulo && (ahora - state.tiempoUltimoSubtitulo) > 400;
-                if (mismo || llevaTiempo || palabrasLimpias >= 2) {
-                  confirmado = true;
-                } else {
-                  state.ultimoSubtitulo = textoParaLeer;
-                  state.tiempoUltimoSubtitulo = ahora;
-                }
-              }
-
-              if (confirmado && textoParaLeer !== state.lastText && !yaLeida(textoParaLeer)) {
+              if (textoParaLeer !== state.lastText && !yaLeida(textoParaLeer)) {
                 state.lastText = textoParaLeer;
-                state.ultimoSubtitulo = textoParaLeer;
                 registrarLeida(textoParaLeer);
 
                 const genero = nombre ? state.config.personajes[nombre.toLowerCase()] : null;
@@ -853,7 +519,7 @@
       }
     }
 
-    setTimeout(() => loop(video), 120);
+    setTimeout(() => loop(video), 30);
   }
 
   window.addEventListener('beforeunload', () => {
@@ -863,8 +529,6 @@
     if (window.speechSynthesis) window.speechSynthesis.cancel();
   });
 
-  cargarConfig();
-  cargarEncuadre();
 })();
 </script>
 
