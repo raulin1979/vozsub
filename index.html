@@ -16,7 +16,6 @@
     --danger: #d64545;
     --danger-hover: #ff6b6b;
     --ok: #2ecc71;
-    --ok-hover: #4cd981;
     --border: #2a2d3a;
   }
   html, body {
@@ -26,11 +25,11 @@
     font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     overflow: hidden;
   }
-  body { display: flex; flex-direction: column; padding: 24px; gap: 16px; }
+  body { display: flex; flex-direction: column; padding: 20px; gap: 14px; }
 
-  header { text-align: center; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+  header { text-align: center; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
   header h1 {
-    font-size: 1.5rem;
+    font-size: 1.45rem;
     letter-spacing: 0.5px;
     background: linear-gradient(90deg, var(--accent), #a29bfe);
     -webkit-background-clip: text;
@@ -49,7 +48,7 @@
     padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
     min-height: 0;
   }
 
@@ -60,7 +59,6 @@
   }
   .btn-primary { background: var(--accent); color: #fff; }
   .btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
-  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
   .btn-danger { background: var(--danger); color: #fff; }
   .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
   .btn-secondary { background: var(--border); color: var(--text); }
@@ -68,22 +66,20 @@
 
   .preview-wrap {
     border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #000;
-    aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center;
+    height: 110px; display: flex; align-items: center; justify-content: center;
   }
-  #preview { max-width: 100%; max-height: 100%; display: block; }
+  #preview { width: 100%; height: 100%; object-fit: contain; display: block; }
 
-  .status {
-    font-size: 0.82rem; color: var(--muted); min-height: 1.2em;
-  }
+  .status { font-size: 0.82rem; color: var(--muted); min-height: 1.2em; }
   .status .sub { font-weight: 600; color: var(--text); }
-  .status .char { color: #a29bfe; }
+  .status .char { color: #a29bfe; font-weight: 700; }
   .status .lat { color: var(--ok); }
 
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .row label { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
   input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
 
-  h2 { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 8px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  h2 { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 6px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
 
   .chars-panel { display: flex; flex-direction: column; gap: 10px; }
   .char-item {
@@ -94,14 +90,11 @@
   .char-item select { background: #0b0c10; border: 1px solid var(--border); color: var(--text); border-radius: 4px; padding: 6px 8px; font-size: 0.85rem; cursor: pointer; }
   .char-item .btn-remove { background: transparent; color: var(--danger); border: 1px solid var(--danger); border-radius: 4px; padding: 4px 8px; font-size: 0.8rem; cursor: pointer; }
   .char-item .btn-remove:hover { background: var(--danger); color: #fff; }
-  .btn-add { margin-top: 4px; }
 
-  .voices-test { display: flex; gap: 8px; margin-top: 6px; }
-
+  .voices-test { display: flex; gap: 8px; margin-top: 4px; }
   .hidden { display: none !important; }
   .pulse { animation: pulse 1.5s infinite; }
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
-
   .muted-note { font-size: 0.75rem; color: var(--muted); margin-top: 4px; line-height: 1.4; }
 </style>
 </head>
@@ -113,55 +106,56 @@
 </header>
 
 <div class="grid">
-  <div class="panel" style="flex:1; min-height:0;">
+  <div class="panel">
     <div class="controls">
       <button id="btnStart" class="btn btn-primary">1. Seleccionar Ventana del Juego</button>
       <button id="btnStop" class="btn btn-danger hidden">Detener</button>
     </div>
 
     <div class="preview-wrap">
-      <canvas id="preview" width="640" height="180"></canvas>
+      <canvas id="preview" width="800" height="120"></canvas>
     </div>
 
     <div class="status" id="status">
       <span>Estado: <span class="sub">Inactivo</span></span>
     </div>
-    <div class="status" id="statusDetail" style="font-size:0.78rem; color:var(--muted);">Selecciona una ventana para comenzar la detección de subtítulos.</div>
-    <div class="status" id="ocrIndicador" style="font-size:0.78rem; color:var(--muted); min-height:1.2em;">
-      <span class="sub">Último OCR: </span><span id="ocrTexto" style="color:var(--text);">—</span>
+    <div class="status" id="statusDetail" style="font-size:0.78rem; color:var(--muted);">Selecciona la ventana del juego/vídeo para comenzar.</div>
+    <div class="status" id="ocrIndicador" style="font-size:0.82rem;">
+      <span class="sub">Última frase leída: </span><span id="ocrTexto" style="color:var(--ok); font-weight:600;">—</span>
     </div>
-    <button id="btnVerRecorte" class="btn btn-secondary" style="margin-top:6px;font-size:0.8rem;">Ver recorte del OCR</button>
 
-    <h2>Voz</h2>
+    <h2>Ajustes de Captura y Voz</h2>
     <div class="row">
-      <label>Volumen general</label>
+      <label>Umbral brillo letra (<span id="threshVal">205</span>)</label>
+      <input id="threshSlider" type="range" min="150" max="245" value="205">
+    </div>
+    <div class="row">
+      <label>Volumen general (<span id="volVal">100 %</span>)</label>
       <input id="volSlider" type="range" min="0" max="100" value="100">
-      <span id="volVal" style="font-size:0.8rem; color:var(--muted); min-width:30px;">100 %</span>
     </div>
     <div class="voices-test">
       <button id="btnTestH" class="btn btn-secondary">Probar Hombre</button>
       <button id="btnTestM" class="btn btn-secondary">Probar Mujer</button>
     </div>
-    <div class="row" style="margin-top:4px;">
-      <span id="estadoVoz" style="font-size:0.75rem; color:var(--muted);">Voz: Esperando...</span>
+    <div class="row" style="margin-top:2px;">
+      <span id="estadoVoz" style="font-size:0.75rem; color:var(--muted);">Voz: Cargando...</span>
     </div>
 
     <div class="muted-note">
-      Requiere HTTPS o <code>localhost</code> para usar <code>getDisplayMedia</code>.<br>
-      Las voces dependen de lo instalado en tu SO (Windows/macOS/Linux).
+      Consejo: En el selector elige la pestaña <b>"Ventana"</b> o <b>"Pestaña"</b> del juego/vídeo (no "Pantalla completa").
     </div>
   </div>
 
   <div class="panel chars-panel">
     <h2>Personajes</h2>
-    <div id="charsList" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;"></div>
+    <div id="charsList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
     <div class="row" style="margin-top:6px;">
       <input id="charName" type="text" placeholder="Nombre del personaje" style="flex:1;padding:6px 8px;background:#0b0c10;border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:0.85rem;">
       <select id="charGender" style="padding:6px 8px;background:#0b0c10;border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:0.85rem;">
         <option value="masculino">Hombre</option>
         <option value="femenino">Mujer</option>
       </select>
-      <button id="btnAddChar" class="btn btn-primary btn-add" style="padding:6px 12px;font-size:0.8rem;">Añadir</button>
+      <button id="btnAddChar" class="btn btn-primary" style="padding:6px 12px;font-size:0.8rem;">Añadir</button>
     </div>
     <button id="btnResetChars" class="btn btn-secondary" style="margin-top:6px;font-size:0.8rem;">Restaurar predeterminados</button>
   </div>
@@ -169,30 +163,25 @@
 
 <canvas id="procCanvas" class="hidden"></canvas>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://jsdelivr.net"></script>
 <script>
 (() => {
   'use strict';
 
-  // ==================== ESTADO ====================
   const state = {
     running: false,
     stream: null,
     videoTrack: null,
     worker: null,
     lastText: '',
-    historial: [], // últimas 5 frases leídas
+    historial: [],
     ultimoSubtitulo: '',
-    personaje: '',
-    latencia: 0,
-    t0: 0,
-    voices: [], // voces disponibles de speechSynthesis
+    voices: [],
     vozHombre: null,
     vozMujer: null,
     volumen: 1,
-    voicesCargadas: false, // flag para no seleccionar voces antes de onvoiceschanged
+    umbral: 205,
     config: {
-      // Diccionario embebido por defecto (valor por defecto, editable via localStorage)
       personajes: {
         'lucia:': 'femenino',
         'jason:': 'masculino',
@@ -202,7 +191,6 @@
     }
   };
 
-  // ==================== ELEMENTOS DOM ====================
   const $ = (id) => document.getElementById(id);
   const btnStart = $('btnStart');
   const btnStop = $('btnStop');
@@ -212,9 +200,10 @@
   const statusDetail = $('statusDetail');
   const volSlider = $('volSlider');
   const volVal = $('volVal');
+  const threshSlider = $('threshSlider');
+  const threshVal = $('threshVal');
   const btnTestH = $('btnTestH');
   const btnTestM = $('btnTestM');
-  const btnVerRecorte = $('btnVerRecorte');
   const ocrTexto = $('ocrTexto');
   const charsList = $('charsList');
   const charName = $('charName');
@@ -223,138 +212,102 @@
   const btnResetChars = $('btnResetChars');
 
   const ctxPrev = preview.getContext('2d');
-  const ctxProc = procCanvas.getContext('2d');
+  const ctxProc = procCanvas.getContext('2d', { willReadFrequently: true });
 
-  // Variable global para evitar que el GC mate la utterance a mitad de frase
   window._ultimaUtterance = null;
-
-  // ==================== TTS nativo window.speechSynthesis ====================
-  // Usa exclusivamente las voces del sistema Windows (Helena/Pablo o las instaladas).
-  // No depende de CDN ni diccionarios externos.
-
-  // Estado de voz para evitar cancelaciones por OCR fluctuante
   let textoActualmenteHablando = '';
   let timestampInicioHabla = 0;
 
   function actualizarEstadoVoz(texto, tipo) {
-    const estadoEl = document.getElementById('estadoVoz');
+    const estadoEl = $('estadoVoz');
     if (!estadoEl) return;
     const colores = { ok: 'var(--ok)', danger: 'var(--danger)', muted: 'var(--muted)' };
     estadoEl.innerHTML = `<span style="color:${colores[tipo] || 'var(--muted)'}">Voz: ${escapeHtml(texto)}</span>`;
   }
 
-  // Desbloqueo periódico de speechSynthesis en segundo plano (Brave/Chrome puede pausarlo)
+  // Evitar que Chromium pause speechSynthesis en segundo plano
   setInterval(() => {
     if (window.speechSynthesis && window.speechSynthesis.paused) {
       window.speechSynthesis.resume();
     }
-  }, 500);
+  }, 400);
 
-  // Carga asíncrona de voces: onvoiceschanged se dispara cuando el navegador
-  // tiene listo el catálogo de voces del sistema (Windows: Helena, Pablo, etc.).
+  // ==================== VOCES ====================
   function loadVoices() {
     if (!window.speechSynthesis) {
       actualizarEstadoVoz('speechSynthesis no disponible', 'danger');
       return;
     }
     state.voices = window.speechSynthesis.getVoices();
-    state.voicesCargadas = true;
-
-    const es = (v) => v.lang && v.lang.startsWith('es');
+    const es = (v) => v.lang && v.lang.toLowerCase().startsWith('es');
     const nombresEs = state.voices.filter(es).map(v => v.name);
 
-    // Buscar voz masculina en español (Pablo, Raúl, Jorge, Alvaro, Darío, David, Mark, ...)
-    const mascPrefijos = ['pablo', 'raul', 'jorge', 'alvaro', 'dario', 'david', 'mark', 'male'];
+    const mascPrefijos = ['pablo', 'raul', 'jorge', 'alvaro', 'dario', 'david', 'diego', 'carlos', 'male'];
     let vozHombre = null;
     for (const p of mascPrefijos) {
       vozHombre = state.voices.find(vo => es(vo) && vo.name.toLowerCase().includes(p));
       if (vozHombre) break;
     }
-    // Si no hay masculina en español, probar con cualquier voz masculina (inglés/portugués)
-    if (!vozHombre) {
-      for (const p of mascPrefijos) {
-        vozHombre = state.voices.find(vo => vo.name.toLowerCase().includes(p));
-        if (vozHombre) break;
-      }
-    }
-    state.vozHombre = vozHombre || null;
+    state.vozHombre = vozHombre || state.voices.find(es) || null;
 
-    // Buscar voz femenina en español (Helena, Laura, Sabina, Elvira, ...)
-    const femPrefijos = ['helena', 'laura', 'sabina', 'elvira', 'female'];
+    const femPrefijos = ['helena', 'laura', 'sabina', 'elvira', 'monica', 'paulina', 'female'];
     let vozMujer = null;
     for (const p of femPrefijos) {
       vozMujer = state.voices.find(vo => es(vo) && vo.name.toLowerCase().includes(p));
       if (vozMujer) break;
     }
     if (!vozMujer || vozMujer === state.vozHombre) {
-      vozMujer = state.voices.find(vo => es(vo) && vo !== state.vozHombre) || state.vozMujer || null;
+      vozMujer = state.voices.find(vo => es(vo) && vo !== state.vozHombre) || state.vozHombre;
     }
     state.vozMujer = vozMujer;
 
-    // Mostrar en pantalla las voces en español detectadas y las seleccionadas
-    const h = state.vozHombre ? state.vozHombre.name : '(ninguna)';
-    const m = state.vozMujer ? state.vozMujer.name : '(ninguna)';
-    const listaEs = nombresEs.length ? nombresEs.join(', ') : '(ninguna en español)';
-    actualizarEstadoVoz(`Español: ${listaEs} | Hombre: ${h} | Mujer: ${m}`, 'muted');
-    console.log('[Voz] Voces del sistema cargadas:', { español: nombresEs, hombre: h, mujer: m, total: state.voices.length });
+    const h = state.vozHombre ? state.vozHombre.name : 'Sistema';
+    const m = state.vozMujer ? state.vozMujer.name : 'Sistema';
+    const listaEs = nombresEs.length ? nombresEs.join(', ') : '(solo voz por defecto)';
+    actualizarEstadoVoz(`Detectadas: ${listaEs} | H: ${h} | M: ${m}`, 'muted');
   }
 
   if (window.speechSynthesis) {
     window.speechSynthesis.onvoiceschanged = loadVoices;
-    // Algunas veces las voces ya están cargadas al iniciar:
     loadVoices();
-  } else {
-    actualizarEstadoVoz('speechSynthesis no disponible en este navegador', 'danger');
+  }
+
+  function crearUtterance(texto, esMujer) {
+    const u = new SpeechSynthesisUtterance(texto);
+    const voz = esMujer ? state.vozMujer : state.vozHombre;
+    if (voz) u.voice = voz;
+    u.volume = state.volumen;
+    u.lang = 'es-ES';
+
+    const mismaVoz = !state.vozHombre || !state.vozMujer || state.vozHombre === state.vozMujer;
+    if (mismaVoz) {
+      u.rate = esMujer ? 1.12 : 0.94;
+      u.pitch = esMujer ? 1.18 : 0.70;
+    } else {
+      u.rate = esMujer ? 1.10 : 1.0;
+      u.pitch = esMujer ? 1.05 : 0.88;
+    }
+    return u;
   }
 
   function hablarTexto(texto, esMujer) {
-    if (!window.speechSynthesis) return;
+    if (!window.speechSynthesis || !texto) return;
 
-    // 1. NO cancelar si ya está hablando algo similar (> 65%) y lleva < 1.8s
     if (textoActualmenteHablando) {
       const sim = secuenciaSimilitud(texto, textoActualmenteHablando);
       const tiempoHablando = performance.now() - timestampInicioHabla;
-      if (sim > 0.60 && tiempoHablando < 1800) {
-        console.log('[Voz] Ignorado (similar a lo que ya suena:', sim.toFixed(2), ', tiempo:', tiempoHablando.toFixed(0), 'ms)');
-        return;
-      }
+      if (sim > 0.65 && tiempoHablando < 1800) return;
     }
 
-    // 2. Seleccionar voz del sistema por género (asignada explícitamente).
-    const voz = esMujer ? state.vozMujer : state.vozHombre;
-
-    // Si solo hay una voz en español (ej. solo Helena), diferificar géneros
-    // con rate/pitch para que se escuchen claramente distintos.
-    const soloUnaVozEs = state.voices.filter(v => v.lang && v.lang.startsWith('es')).length <= 1;
-    const rateHombre = 0.92;
-    const pitchHombre = 0.72;
-    const rateMujer = 1.12;
-    const pitchMujer = 1.15;
-
-    // 3. Chromium bugfix: cancel + resume() antes de speak, envuelto en setTimeout
     window.speechSynthesis.cancel();
     setTimeout(() => {
-      try {
-        window.speechSynthesis.resume();
-      } catch (e) { /* ignore resume errors */ }
-
-      const u = new SpeechSynthesisUtterance(texto);
-      if (voz) u.voice = voz;          // asignar voz masculina/femenina encontrada
-      u.volume = state.volumen;
-      if (soloUnaVozEs) {
-        // Una sola voz del sistema: diferenciar por tono y ritmo
-        u.rate = esMujer ? rateMujer : rateHombre;
-        u.pitch = esMujer ? pitchMujer : pitchHombre;
-      } else {
-        u.rate = esMujer ? 1.15 : 1.0;
-        u.pitch = esMujer ? 1.0 : 0.9;
-      }
-      u.lang = 'es-ES';
+      try { window.speechSynthesis.resume(); } catch (e) {}
+      const u = crearUtterance(texto, esMujer);
 
       u.onstart = () => {
         textoActualmenteHablando = texto;
         timestampInicioHabla = performance.now();
-        actualizarEstadoVoz('Hablando... (Sistema)', 'ok');
+        actualizarEstadoVoz(`Hablando (${esMujer ? 'Mujer' : 'Hombre'}, pitch ${u.pitch})`, 'ok');
       };
       u.onend = () => {
         if (textoActualmenteHablando === texto) {
@@ -364,85 +317,57 @@
         actualizarEstadoVoz('Esperando...', 'muted');
       };
       u.onerror = (e) => {
-        console.error('[Voz] Error de utterance:', e.error);
         actualizarEstadoVoz('Error de voz: ' + e.error, 'danger');
-        if (textoActualmenteHablando === texto) {
-          textoActualmenteHablando = '';
-          timestampInicioHabla = 0;
-        }
+        textoActualmenteHablando = '';
       };
 
-      // Evitar que el GC destruya la utterance a mitad de frase
       window._ultimaUtterance = u;
       window.speechSynthesis.speak(u);
-    }, 50);
+    }, 45);
   }
 
-  // Función independiente para los botones "Probar Hombre/Mujer":
-  // llama directamente a speechSynthesis sin exigir que getVoices() tenga
-  // elementos ni comprobar similitud con frases previas.
   function hablarPrueba(texto, esMujer) {
-    if (!window.speechSynthesis) {
-      actualizarEstadoVoz('speechSynthesis no disponible', 'danger');
-      return;
-    }
+    if (!window.speechSynthesis) return;
     window.speechSynthesis.cancel();
     setTimeout(() => {
-      try { window.speechSynthesis.resume(); } catch (e) { /* ignore */ }
-      const u = new SpeechSynthesisUtterance(texto);
-      u.volume = state.volumen;
-      u.rate = esMujer ? 1.05 : 1.0;
-      u.pitch = esMujer ? 1.15 : 0.72;   // mujer más aguda, hombre más grave (fuerzo diferencia)
-      u.lang = 'es-ES';
-      // Mostrar qué voz/pitch se está usando en la prueba
-      const vNom = u.voice ? u.voice.name : '(voz por defecto del sistema)';
-      actualizarEstadoVoz(`Prueba ${esMujer ? 'Mujer' : 'Hombre'} (${vNom}, pitch ${u.pitch})`, 'ok');
-      u.onstart = () => {
-        textoActualmenteHablando = texto;
-        timestampInicioHabla = performance.now();
-        actualizarEstadoVoz(`Prueba ${esMujer ? 'Mujer' : 'Hombre'} (${vNom}, pitch ${u.pitch})`, 'ok');
-      };
-      u.onend = () => {
-        if (textoActualmenteHablando === texto) {
-          textoActualmenteHablando = '';
-          timestampInicioHabla = 0;
-        }
-        actualizarEstadoVoz('Esperando...', 'muted');
-      };
-      u.onerror = (e) => {
-        console.error('[Voz] Error de prueba:', e.error);
-        actualizarEstadoVoz('Error de prueba: ' + e.error, 'danger');
-        if (textoActualmenteHablando === texto) {
-          textoActualmenteHablando = '';
-          timestampInicioHabla = 0;
-        }
-      };
+      try { window.speechSynthesis.resume(); } catch (e) {}
+      const u = crearUtterance(texto, esMujer);
+      const vNom = u.voice ? u.voice.name : 'Sistema';
+      u.onstart = () => actualizarEstadoVoz(`Prueba ${esMujer ? 'Mujer' : 'Hombre'} (${vNom}, pitch ${u.pitch})`, 'ok');
+      u.onend = () => actualizarEstadoVoz('Esperando...', 'muted');
       window._ultimaUtterance = u;
       window.speechSynthesis.speak(u);
-      console.log('[Voz] Prueba ->', texto, '(mujer:', esMujer, ')');
-    }, 50);
+    }, 45);
   }
 
-  // ==================== CARGAR CONFIG DESDE localStorage ====================
+  btnTestH?.addEventListener('click', () => hablarPrueba('Cuenta, ¿qué te toca hoy? ¿Más de lo mismo?', false));
+  btnTestM?.addEventListener('click', () => hablarPrueba('Lanzadera esa. Siempre llega tarde.', true));
+
+  volSlider?.addEventListener('input', () => {
+    state.volumen = parseInt(volSlider.value, 10) / 100;
+    volVal.textContent = volSlider.value + ' %';
+  });
+
+  threshSlider?.addEventListener('input', () => {
+    state.umbral = parseInt(threshSlider.value, 10);
+    threshVal.textContent = state.umbral;
+  });
+
+  // ==================== PERSONAJES ====================
   function cargarConfig() {
     try {
       const raw = localStorage.getItem('lvz_personajes');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          state.config.personajes = parsed;
-        }
+        if (parsed && typeof parsed === 'object') state.config.personajes = parsed;
       }
-    } catch (e) { /* ignorar */ }
+    } catch (e) {}
     renderChars();
   }
   function guardarConfig() {
-    try {
-      localStorage.setItem('lvz_personajes', JSON.stringify(state.config.personajes));
-    } catch (e) { /* ignorar */ }
+    try { localStorage.setItem('lvz_personajes', JSON.stringify(state.config.personajes)); } catch (e) {}
   }
 
-  // ==================== RENDER PERSONAJES ====================
   function renderChars() {
     charsList.innerHTML = '';
     for (const [nombre, genero] of Object.entries(state.config.personajes)) {
@@ -454,21 +379,23 @@
           <option value="masculino" ${genero === 'masculino' ? 'selected' : ''}>Hombre</option>
           <option value="femenino" ${genero === 'femenino' ? 'selected' : ''}>Mujer</option>
         </select>
-        <button class="btn-remove" data-orig="${escapeHtml(nombre)}">Eliminar</button>
+        <button class="btn-remove">Eliminar</button>
       `;
       const inp = div.querySelector('input');
       const sel = div.querySelector('select');
       const rem = div.querySelector('.btn-remove');
+      div.dataset.orig = nombre;
+
       inp.addEventListener('change', () => {
-        const nuevo = inp.value.trim() + ':';
-        if (!nuevo || nuevo === ':') return;
+        const nuevo = inp.value.trim().toLowerCase() + ':';
+        if (nuevo === ':') return;
         delete state.config.personajes[div.dataset.orig];
         state.config.personajes[nuevo] = sel.value;
         div.dataset.orig = nuevo;
         guardarConfig();
       });
       sel.addEventListener('change', () => {
-        const nuevo = inp.value.trim() + ':';
+        const nuevo = inp.value.trim().toLowerCase() + ':';
         delete state.config.personajes[div.dataset.orig];
         state.config.personajes[nuevo] = sel.value;
         div.dataset.orig = nuevo;
@@ -479,23 +406,23 @@
         guardarConfig();
         renderChars();
       });
-      div.dataset.orig = nombre;
       charsList.appendChild(div);
     }
   }
+
   function escapeHtml(t) {
-    return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]));
+    return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"'"}[c]));
   }
 
   btnAddChar?.addEventListener('click', () => {
-    const n = charName.value.trim();
+    const n = charName.value.trim().toLowerCase();
     if (!n) return;
-    const nombre = n + ':';
-    state.config.personajes[nombre] = charGender.value;
+    state.config.personajes[n + ':'] = charGender.value;
     guardarConfig();
     renderChars();
     charName.value = '';
   });
+
   btnResetChars?.addEventListener('click', () => {
     state.config.personajes = {
       'lucia:': 'femenino',
@@ -507,187 +434,82 @@
     renderChars();
   });
 
-  // ==================== VOCES speechSynthesis ====================
-  function loadVoices() {
-    state.voices = window.speechSynthesis.getVoices();
-    const es = (v) => v.lang && v.lang.startsWith('es');
-    const find = (preferidos) => {
-      for (const p of preferidos) {
-        const v = state.voices.find(vo => es(vo) && vo.name.toLowerCase().includes(p));
-        if (v) return v;
-      }
-      return state.voices.find(es);
-    };
-    state.vozHombre = find(['pablo', 'raul', 'jorge', 'male']);
-    state.vozMujer = find(['helena', 'laura', 'sabina', 'female']);
-    if (!state.vozHombre) state.vozHombre = state.voices.find(es) || null;
-    if (!state.vozMujer || state.vozMujer === state.vozHombre) {
-      state.vozMujer = state.voices.find(vo => es(vo) && vo !== state.vozHombre) || state.vozMujer;
-    }
-  }
-  if (window.speechSynthesis) {
-    window.speechSynthesis.onvoiceschanged = loadVoices;
-    loadVoices();
-  }
-
-  function hablarTexto(texto, esMujer) {
-    if (!window.speechSynthesis) return;
-
-    // 1. NO cancelar si ya está hablando algo similar (> 65%) y lleva < 1.8s
-    if (textoActualmenteHablando) {
-      const sim = secuenciaSimilitud(texto, textoActualmenteHablando);
-      const tiempoHablando = performance.now() - timestampInicioHabla;
-      if (sim > 0.60 && tiempoHablando < 1800) {
-        console.log('[Voz] Ignorado (similar a lo que ya suena:', sim.toFixed(2), ', tiempo:', tiempoHablando.toFixed(0), 'ms)');
-        return;
-      }
-    }
-
-    // 2. speechSynthesis con bugfix de Chromium (cancel + resume + speak en setTimeout)
-    const voz = esMujer ? state.vozMujer : state.vozHombre;
-    window.speechSynthesis.cancel();
-    setTimeout(() => {
-      try { window.speechSynthesis.resume(); } catch (e) { /* ignore */ }
-        const u = new SpeechSynthesisUtterance(texto);
-        const voz = esMujer ? state.vozMujer : state.vozHombre;
-        if (voz) u.voice = voz;
-        u.volume = state.volumen;
-        u.rate = esMujer ? 1.15 : 1.0;
-        u.pitch = esMujer ? 1.0 : 0.9;
-        u.lang = 'es-ES';
-
-        u.onstart = () => {
-          textoActualmenteHablando = texto;
-          timestampInicioHabla = performance.now();
-          actualizarEstadoVoz('Hablando... (Sistema)', 'ok');
-        };
-        u.onend = () => {
-          if (textoActualmenteHablando === texto) {
-            textoActualmenteHablando = '';
-            timestampInicioHabla = 0;
-          }
-          actualizarEstadoVoz('Esperando...', 'muted');
-        };
-        u.onerror = (e) => {
-          console.error('[Voz] Error:', e.error);
-          actualizarEstadoVoz('Error: ' + e.error, 'danger');
-          if (textoActualmenteHablando === texto) {
-            textoActualmenteHablando = '';
-            timestampInicioHabla = 0;
-          }
-        };
-
-        window._ultimaUtterance = u;
-        window.speechSynthesis.speak(u);
-      }, 40);
-  }
-
-  btnTestH?.addEventListener('click', () => hablarPrueba('Prueba de voz masculina', false));
-  btnTestM?.addEventListener('click', () => hablarPrueba('Prueba de voz femenina', true));
-
-  volSlider?.addEventListener('input', () => {
-    state.volumen = parseInt(volSlider.value, 10) / 100;
-    volVal.textContent = volSlider.value + ' %';
-  });
-
-  // ==================== LIMPIEZA DE TEXTO ====================
+  // ==================== LIMPIEZA Y FILTROS ====================
   const BUTTONS_TO_IGNORE = [
-    'AÑADIR','AÑAD','QUITAR','CERR','GTA','DERECHA','IZQUIERDA','ARRIBA','ABAJO',
-    'SELECCIONAR','VOLVER','ESTUDIO','WINDOWS','POWERSHELL','BUSCAR','VODKA',
-    'DLSS','RCAS','AMD','HDR','FPS','CATE','ZGTA','2RDA','ZHA','QUIERDA','RECHA'
+    'AÑADIR','QUITAR','CERRAR','DERECHA','IZQUIERDA','ARRIBA','ABAJO',
+    'SELECCIONAR','VOLVER','ESTUDIO','WINDOWS','POWERSHELL','BUSCAR',
+    'DLSS','RCAS','AMD','HDR','FPS'
   ];
-  const SIMBOLOS_RAROS = new Set('•€çõàêãÃ±§¶&*@|\\/~_^=+<>%{}'.split(''));
 
   function limpiarTexto(t) {
-    return t.replace(/«|»|\||\[|\]|~|`|_/g, '')
+    return t.replace(/[«»|\[\]~`_*#@\\/<>{}=^]/g, '')
       .replace(/^\s*j([A-ZÁÉÍÓÚÑ])/, '¡$1')
-      .replace('hernos', 'hemos')
-      .replace(/\s+/g, ' ').trim();
+      .replace(/hernos/gi, 'hemos')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
-  function esTextoBasuraOCR(texto) {
+  function esTextoBasuraOCR(texto, tienePersonaje) {
     if (!texto) return true;
-    const claves = Object.keys(state.config.personajes).map(k => k.toLowerCase());
-    const bajo = texto.toLowerCase();
-    if (claves.some(c => bajo.includes(c))) return false;
-    const palabras = texto.split();
+    // FIX CRÍTICO: split(/\s+/) en lugar de split() sin argumentos
+    const palabras = texto.trim().split(/\s+/).filter(Boolean);
     if (!palabras.length) return true;
-    const esPalabraLimpia = /^[.,:;¿?¡!"'()-]*[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]+[.,:;¿?!"'()-]*$/;
+
+    const esPalabraLimpia = /^[.,:;¿?¡!"'()-]*[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]{2,}[.,:;¿?!"'()-]*$/;
     const nLimpias = palabras.filter(p => esPalabraLimpia.test(p)).length;
-    if (nLimpias / palabras.length < 0.75) return true;
-    let nSimbolos = 0;
-    for (const c of texto) if (SIMBOLOS_RAROS.has(c)) nSimbolos++;
-    if (nSimbolos > 2) return true;
-    // símbolo raro en medio de palabra
-    const esLetraOCifra = (c) => /[a-zA-Z0-9áéíóúüñÁÉÍÓÚÜÑ]/.test(c);
-    for (const p of palabras) {
-      if (p.length > 2) {
-        const interior = p.slice(1, -1);
-        for (const c of interior) {
-          if (SIMBOLOS_RAROS.has(c) || !esLetraOCifra(c)) return true;
-        }
-      }
-    }
+
+    if (tienePersonaje && nLimpias >= 1) return false;
+    if (nLimpias / palabras.length < 0.60) return true;
     return false;
   }
 
   function esTextoValido(texto) {
-    if (texto.length < 4) return false;
+    if (!texto || texto.length < 4) return false;
     if (!/[a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,}/.test(texto)) return false;
     const upper = texto.toUpperCase();
     return !BUTTONS_TO_IGNORE.some(b => upper.includes(b));
   }
 
-  function esSimilar(a, b, umbral) {
-    if (!a || !b) return false;
-    return secuenciaSimilitud(a, b) > umbral;
-  }
   function secuenciaSimilitud(a, b) {
-    // Simplificado de difflib para el navegador
-    const longer = a.length > b.length ? a : b;
-    const shorter = a.length > b.length ? b : a;
-    if (longer.length === 0) return 1.0;
-    let matches = 0;
-    for (let i = 0; i < shorter.length; i++) {
-      if (longer.includes(shorter[i])) matches++;
-    }
-    return matches / longer.length;
+    if (!a || !b) return 0;
+    const s1 = a.toLowerCase();
+    const s2 = b.toLowerCase();
+    if (s1 === s2) return 1.0;
+    const w1 = s1.split(/\s+/);
+    const w2 = new Set(s2.split(/\s+/));
+    let comunes = 0;
+    for (const w of w1) if (w2.has(w)) comunes++;
+    return comunes / Math.max(w1.length, w2.size);
   }
 
   function extraerHablante(texto) {
-    const t = texto.trim().toLowerCase();
+    const t = texto.trim();
+    const tLower = t.toLowerCase();
     const claves = Object.keys(state.config.personajes);
 
-    // 1. Coincidencia exacta con ':' (caso ideal)
     for (const clave of claves) {
-      if (t.startsWith(clave)) {
-        return { nombre: clave, resto: texto.slice(clave.length).trim() };
+      if (tLower.startsWith(clave)) {
+        return { nombre: clave, resto: t.slice(clave.length).trim() };
       }
     }
 
-    // 2. OCR a veces confunde ':' por '.', ';', ' ' al final del nombre
-    //    Ej: "Jason Vale." -> primera palabra "Jason" coincide con "jason:"
-    const primeraPalabra = t.split(/[\s.:;]+/)[0];
+    const primeraPalabra = tLower.split(/[\s.:;]+/)[0];
     for (const clave of claves) {
       const nombreBase = clave.replace(':', '').toLowerCase();
       if (primeraPalabra === nombreBase) {
-        // Quitar el nombre + separador del texto original (preservando mayúsculas/minúsculas originales)
         const regex = new RegExp(`^${nombreBase}[.:;\\s]+`, 'i');
-        const resto = texto.replace(regex, '').trim();
-        return { nombre: clave, resto };
+        return { nombre: clave, resto: t.replace(regex, '').trim() };
       }
     }
 
-    // fallback genérico Nombre: texto
-    const m = /^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 _-]{2,22}):\s+(.+)$/.exec(t);
-    if (m) return { nombre: null, resto: m[2].trim() };
-    return { nombre: null, resto: texto };
+    const m = /^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,18}):\s*(.+)$/.exec(t);
+    if (m) return { nombre: m[1].toLowerCase() + ':', resto: m[2].trim() };
+
+    return { nombre: null, resto: t };
   }
 
   function yaLeida(texto) {
-    if (state.historial.some(a => a === texto)) return true;
-    if (state.historial.some(a => esSimilar(texto, a, 0.80))) return true;
-    return false;
+    return state.historial.some(a => a === texto || secuenciaSimilitud(texto, a) >= 0.78);
   }
 
   function registrarLeida(texto) {
@@ -695,16 +517,15 @@
     if (state.historial.length > 5) state.historial.shift();
   }
 
-  // ==================== FILTRO DE CONTRASTE (canvas) ====================
-  function aplicarMascaraContraste(imgData) {
+  // ==================== PREPROCESADO OCR (letras negras sobre blanco) ====================
+  function preprocesarSubtitulos(imgData, umbral) {
     const d = imgData.data;
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i], g = d[i+1], b = d[i+2];
-      const blanco = r > 215 && g > 215 && b > 215;
-      const brillo = Math.max(r, g, b);
-      const rango = Math.max(r, g, b) - Math.min(r, g, b);
-      const color = brillo > 195 && rango > 70;
-      if (blanco || color) {
+      // Letras blancas o amarillas (nombres de personaje en GTA)
+      const esBlanco = r >= umbral && g >= umbral && b >= umbral;
+      const esAmarillo = r >= umbral && g >= (umbral - 25) && b < 140;
+      if (esBlanco || esAmarillo) {
         d[i] = 0; d[i+1] = 0; d[i+2] = 0; d[i+3] = 255;
       } else {
         d[i] = 255; d[i+1] = 255; d[i+2] = 255; d[i+3] = 255;
@@ -713,224 +534,141 @@
     return imgData;
   }
 
-  // ==================== CAPTURA DE PANTALLA ====================
+  // ==================== CAPTURA Y BUCLE ====================
   async function iniciarCaptura() {
-    console.log("Botón seleccionar pulsado");
     try {
-      // Desbloquear speechSynthesis tras gesto de usuario (Brave/Chrome puede bloquearlo en segundo plano).
+      // Desbloquear audio en el clic del usuario
       if (window.speechSynthesis) {
-        try { window.speechSynthesis.resume(); } catch (e) { /* ignore */ }
-        // Forzar recarga de voces por si acaso.
-        window.speechSynthesis.getVoices();
+        window.speechSynthesis.cancel();
+        const silencio = new SpeechSynthesisUtterance('');
+        silencio.volume = 0;
+        window.speechSynthesis.speak(silencio);
       }
 
-      // 1. Solicitar captura de pantalla directamente (pide al usuario elegir ventana).
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: false
-      });
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       state.stream = stream;
-      const track = stream.getVideoTracks()[0];
-      state.videoTrack = track;
+      state.videoTrack = stream.getVideoTracks()[0];
 
-      // Usar un video element para leer frames
       const video = document.createElement('video');
       video.srcObject = stream;
-      video.play().catch(() => {});
+      await video.play();
 
       state.running = true;
       btnStart.classList.add('hidden');
       btnStop.classList.remove('hidden');
       status.innerHTML = 'Estado: <span class="sub pulse">Capturando...</span>';
 
-      video.onloadedmetadata = () => {
-        procCanvas.width = video.videoWidth;
-        procCanvas.height = video.videoHeight;
-        preview.width = video.videoWidth;
-        preview.height = video.videoHeight;
-        loop(video);
-      };
+      loop(video);
     } catch (err) {
-      const msg = 'No se pudo acceder a la captura de pantalla: ' + err;
-      console.error(msg);
-      statusDetail.textContent = msg;
-      alert(msg);
+      statusDetail.textContent = 'Error al capturar pantalla: ' + err.message;
     }
   }
 
-  async function detenerCaptura() {
+  function detenerCaptura() {
     state.running = false;
-    if (state.videoTrack) {
-      state.videoTrack.stop();
-      state.videoTrack = null;
-    }
-    if (state.stream) {
-      state.stream.getTracks().forEach(t => t.stop());
-      state.stream = null;
-    }
+    if (state.videoTrack) state.videoTrack.stop();
+    if (state.stream) state.stream.getTracks().forEach(t => t.stop());
+    state.videoTrack = null;
+    state.stream = null;
 
     btnStart.classList.remove('hidden');
     btnStop.classList.add('hidden');
     status.innerHTML = 'Estado: <span class="sub">Detenido</span>';
     statusDetail.textContent = 'La captura se ha detenido.';
-    ctxProc.clearRect(0, 0, procCanvas.width, procCanvas.height);
-    ctxPrev.clearRect(0, 0, preview.width, preview.height);
   }
 
   btnStart?.addEventListener('click', iniciarCaptura);
   btnStop?.addEventListener('click', detenerCaptura);
-  btnVerRecorte?.addEventListener('click', () => {
-    const vis = procCanvas.classList.toggle('hidden');
-    btnVerRecorte.textContent = vis ? 'Ver recorte del OCR' : 'Ocultar recorte del OCR';
-  });
 
-  // ==================== BUCLE PRINCIPAL ====================
   let tesseractListo = false;
   async function initTesseract() {
-    if (state.worker) return;
-    statusDetail.textContent = 'Inicializando OCR (Tesseract.js)...';
-    state.worker = await Tesseract.createWorker('spa', 1, {
-      logger: () => {}
-    });
+    statusDetail.textContent = 'Cargando motor OCR (Tesseract.js)...';
+    state.worker = await Tesseract.createWorker('spa', 1, { logger: () => {} });
     await state.worker.setParameters({ tessedit_pageseg_mode: '6' });
     tesseractListo = true;
-    statusDetail.textContent = 'OCR listo. Selecciona una ventana para comenzar.';
+    statusDetail.textContent = 'OCR listo. Pulsa "1. Seleccionar Ventana del Juego".';
   }
   initTesseract();
 
-  let ultimaProc = 0;
   async function loop(video) {
     if (!state.running) return;
-    const ahora = performance.now();
-    if (ahora - ultimaProc >= 150) {
-      ultimaProc = ahora;
+
+    if (video.videoWidth > 0 && video.videoHeight > 0 && tesseractListo && state.worker) {
       try {
         const t0 = performance.now();
-
-        // Dibujar frame en canvas de vista previa (toda la pantalla)
-        ctxPrev.drawImage(video, 0, 0, preview.width, preview.height);
-
-        // Recortar franja inferior de subtítulos: 78%-96% de alto y 15%-85% de ancho.
         const w = video.videoWidth;
         const h = video.videoHeight;
-        const top = Math.round(h * 0.78);
-        const bottom = Math.round(h * 0.96);
-        const left = Math.round(w * 0.15);
-        const right = Math.round(w * 0.85);
+
+        // Franja de subtítulos: 82% a 97% vertical, 10% a 90% horizontal
+        const top = Math.round(h * 0.82);
+        const bottom = Math.round(h * 0.97);
+        const left = Math.round(w * 0.10);
+        const right = Math.round(w * 0.90);
         const cropW = right - left;
         const cropH = bottom - top;
 
-        // Escalar x2 para mejorar la nitidez del texto (Tesseract funciona mejor con letras más grandes).
         const scale = 2;
-        const procW = Math.round(cropW * scale);
-        const procH = Math.round(cropH * scale);
+        const procW = cropW * scale;
+        const procH = cropH * scale;
 
         procCanvas.width = procW;
         procCanvas.height = procH;
-
-        // Dibujar la franja recortada y escalada con escala de grises + contraste aumentado
-        // (sin binarización dura que queme letras blancas sobre fondo claro).
-        ctxProc.save();
-        ctxProc.filter = 'grayscale(100%) contrast(150%)';
         ctxProc.drawImage(video, left, top, cropW, cropH, 0, 0, procW, procH);
-        ctxProc.restore();
 
-        // Dibujar exactamente esa franja procesada en el canvas de vista previa
-        // para que el usuario vea qué están leyendo los ojos del OCR
-        const previewScale = Math.min(preview.width / procW, preview.height / procH);
-        const previewW = Math.round(procW * previewScale);
-        const previewH = Math.round(procH * previewScale);
-        const previewX = Math.round((preview.width - previewW) / 2);
-        const previewY = Math.round((preview.height - previewH) / 2);
-        ctxPrev.clearRect(0, 0, preview.width, preview.height);
-        ctxPrev.fillStyle = '#000';
-        ctxPrev.fillRect(0, 0, preview.width, preview.height);
-        ctxPrev.drawImage(procCanvas, previewX, previewY, previewW, previewH);
+        const imgData = ctxProc.getImageData(0, 0, procW, procH);
+        preprocesarSubtitulos(imgData, state.umbral);
+        ctxProc.putImageData(imgData, 0, 0);
 
-        if (tesseractListo && state.worker) {
-          const res = await state.worker.recognize(procCanvas);
-          const textoOcr = (res.data && res.data.text) ? res.data.text.trim() : '';
-          const lat = performance.now() - t0;
-          state.latencia = lat;
+        // Mostrar recorte limpio en vista previa manteniendo proporción
+        preview.width = procW;
+        preview.height = procH;
+        ctxPrev.drawImage(procCanvas, 0, 0);
 
-          if (textoOcr && textoOcr.length > 2) {
-            const limpio = limpiarTexto(textoOcr);
-            const { nombre, resto } = extraerHablante(limpio);
-            const textoParaLeer = nombre ? resto : limpio;
+        const res = await state.worker.recognize(procCanvas);
+        const textoOcr = (res.data && res.data.text) ? res.data.text.trim() : '';
+        const lat = performance.now() - t0;
 
-            // Actualizar indicador de estado - mostrar tanto texto crudo como limpio
-            estadoActualizar(textoOcr, limpio, nombre, lat);
+        if (textoOcr.length > 2) {
+          const limpio = limpiarTexto(textoOcr);
+          const { nombre, resto } = extraerHablante(limpio);
+          const textoParaLeer = nombre ? resto : limpio;
 
-            if (!esTextoValido(textoParaLeer)) {
-              setTimeout(() => loop(video), 150);
-              return;
-            }
+          status.innerHTML = `Estado: <span class="sub">Detectado</span> (<span class="lat">${lat.toFixed(0)} ms</span>)`;
+          statusDetail.innerHTML = `
+            <span class="sub">OCR: </span>${escapeHtml(limpio)}<br>
+            <span class="sub">Personaje: </span><span class="char">${escapeHtml(nombre || '—')}</span>
+          `;
 
-            // Ajuste fino del filtro: si detecta Nombre: conocido, dejar pasar si tiene >=2 palabras limpias
-            const claves = Object.keys(state.config.personajes).map(k => k.toLowerCase());
-            const tieneNombreConocido = claves.some(c => textoParaLeer.toLowerCase().startsWith(c));
-            let esBasura = esTextoBasuraOCR(textoParaLeer);
-            if (tieneNombreConocido) {
-              const palabras = textoParaLeer.split();
-              const esPalabraLimpia = /^[.,:;¿?¡!"'()-]*[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]+[.,:;¿?!"'()-]*$/;
-              const nLimpias = palabras.filter(p => esPalabraLimpia.test(p)).length;
-              if (nLimpias >= 2) esBasura = false;
-            }
-            if (esBasura) {
-              setTimeout(() => loop(video), 150);
-              return;
-            }
-
-            // Estabilización: si no hay Nombre conocido, exigir doble lectura
+          if (esTextoValido(textoParaLeer) && !esTextoBasuraOCR(textoParaLeer, nombre !== null)) {
             let confirmado = nombre !== null;
             if (!confirmado) {
-              if (state.ultimoSubtitulo && esSimilar(textoParaLeer, state.ultimoSubtitulo, 0.80)) {
+              if (state.ultimoSubtitulo && secuenciaSimilitud(textoParaLeer, state.ultimoSubtitulo) >= 0.75) {
                 confirmado = true;
               } else {
                 state.ultimoSubtitulo = textoParaLeer;
-                setTimeout(() => loop(video), 150);
-                return;
               }
             }
-            state.ultimoSubtitulo = textoParaLeer;
 
-            // Evitar repetición
-            if (textoParaLeer === state.lastText || yaLeida(textoParaLeer)) {
-              setTimeout(() => loop(video), 150);
-              return;
+            if (confirmado && textoParaLeer !== state.lastText && !yaLeida(textoParaLeer)) {
+              state.lastText = textoParaLeer;
+              state.ultimoSubtitulo = textoParaLeer;
+              registrarLeida(textoParaLeer);
+
+              const genero = nombre ? state.config.personajes[nombre.toLowerCase()] : null;
+              const esMujer = genero === 'femenino';
+              hablarTexto(textoParaLeer, esMujer);
+              if (ocrTexto) ocrTexto.textContent = textoParaLeer;
             }
-
-            state.lastText = textoParaLeer;
-            registrarLeida(textoParaLeer);
-
-            // Detectar voz por personaje
-            const clave = (nombre || '').toLowerCase();
-            const genero = state.config.personajes[clave] || null;
-            const esMujer = genero === 'femenino';
-            hablarTexto(textoParaLeer, esMujer);
-
-            statusDetail.textContent = `"${textoParaLeer}" — ${nombre || '(desconocido)'} — ${lat.toFixed(0)} ms`;
-            if (ocrTexto) ocrTexto.textContent = escapeHtml(textoParaLeer);
           }
         }
       } catch (err) {
         console.error(err);
       }
     }
-    setTimeout(() => loop(video), 150);
+
+    setTimeout(() => loop(video), 120);
   }
 
-  function estadoActualizar(textoOcr, textoLimpio, personaje, lat) {
-    status.innerHTML = `Estado: <span class="sub">Detectado</span>`;
-    statusDetail.innerHTML = `
-      <span class="sub">OCR crudo: </span><span class="sub">${escapeHtml(textoOcr)}</span><br>
-      <span class="sub">Texto limpio: </span><span class="sub">${escapeHtml(textoLimpio)}</span><br>
-      <span class="sub">Personaje: </span><span class="char">${escapeHtml(personaje || '—')}</span>
-      <span class="sub">Latencia: </span><span class="lat">${lat.toFixed(0)} ms</span>
-    `;
-  }
-
-  // ==================== LIMPIEZA AL CERRAR PESTAÑA ====================
   window.addEventListener('beforeunload', () => {
     if (state.videoTrack) state.videoTrack.stop();
     if (state.stream) state.stream.getTracks().forEach(t => t.stop());
@@ -938,12 +676,9 @@
     if (window.speechSynthesis) window.speechSynthesis.cancel();
   });
 
-  // Inicializar render de personajes al cargar
   cargarConfig();
-
 })();
 </script>
 
 </body>
 </html>
-
