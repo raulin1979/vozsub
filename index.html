@@ -1,69 +1,811 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Página en construcción</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lector de Voz IA — Subtítulos en Tiempo Real</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b0c10;
+    --panel: #12141d;
+    --accent: #6c5ce7;
+    --accent-hover: #8a7df3;
+    --text: #e8e8ea;
+    --muted: #a0a0a8;
+    --danger: #d64545;
+    --danger-hover: #ff6b6b;
+    --ok: #2ecc71;
+    --border: #2a2d3a;
+  }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+  }
+  body { display: flex; flex-direction: column; padding: 20px; gap: 14px; }
 
-    body {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      font-family: system-ui, -apple-system, sans-serif;
-      background-color: #f4f5f7;
-      color: #1f2937;
-      padding: 24px;
-    }
+  header { text-align: center; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+  header h1 {
+    font-size: 1.45rem;
+    letter-spacing: 0.5px;
+    background: linear-gradient(90deg, var(--accent), #a29bfe);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 700;
+  }
+  header p { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
 
-    .contenedor {
-      max-width: 520px;
-      width: 100%;
-      text-align: center;
-      background: #ffffff;
-      padding: 40px 28px;
-      border-radius: 16px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-    }
+  .grid { display: grid; grid-template-columns: 1fr 320px; gap: 16px; align-items: start; flex: 1; min-height: 0; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
 
-    .ilustracion {
-      width: 180px;
-      height: auto;
-      margin: 0 auto 24px;
-      display: block;
-    }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
 
-    h1 {
-      font-size: 1.8rem;
-      margin-bottom: 12px;
-    }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    border: none; border-radius: 8px; padding: 10px 18px; font-size: 0.9rem;
+    font-weight: 600; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+  .btn-secondary { background: var(--border); color: var(--text); }
+  .btn-secondary:hover:not(:disabled) { background: #3a3d4c; }
 
-    p {
-      color: #4b5563;
-      line-height: 1.6;
-    }
-  </style>
+  .preview-wrap {
+    border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff;
+    height: 110px; display: flex; align-items: center; justify-content: center;
+  }
+  #preview { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+  .status { font-size: 0.82rem; color: var(--muted); min-height: 1.2em; }
+  .status .sub { font-weight: 600; color: var(--text); }
+  .status .char { color: #a29bfe; font-weight: 700; }
+  .status .lat { color: var(--ok); }
+
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row label { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+  input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+
+  h2 { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 6px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+
+  .chars-panel { display: flex; flex-direction: column; gap: 10px; }
+  .char-item {
+    display: flex; gap: 8px; align-items: center; border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px; background: #0e0f16;
+  }
+  .char-item input[type=text] { flex: 1; background: #0b0c10; border: 1px solid var(--border); color: var(--text); border-radius: 4px; padding: 6px 8px; font-size: 0.85rem; }
+  .char-item select { background: #0b0c10; border: 1px solid var(--border); color: var(--text); border-radius: 4px; padding: 6px 8px; font-size: 0.85rem; cursor: pointer; }
+  .char-item .btn-remove { background: transparent; color: var(--danger); border: 1px solid var(--danger); border-radius: 4px; padding: 4px 8px; font-size: 0.8rem; cursor: pointer; }
+  .char-item .btn-remove:hover { background: var(--danger); color: #fff; }
+
+  .voices-test { display: flex; gap: 8px; margin-top: 4px; }
+  .hidden { display: none !important; }
+  .pulse { animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .muted-note { font-size: 0.75rem; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+</style>
+<script src="./tesseract.min.js"></script>
 </head>
 <body>
-  <main class="contenedor">
-    <!-- Imagen vectorial integrada (no requiere archivos externos) -->
-    <svg class="ilustracion" viewBox="0 0 200 160" fill="none" xmlns="http://w3.org" role="img" aria-label="Ilustración de página en construcción">
-      <rect x="20" y="130" width="160" height="10" rx="5" fill="#E5E7EB"/>
-      <path d="M75 130L92 35H108L125 130H75Z" fill="#F59E0B"/>
-      <path d="M84 80H116L119 98H81L84 80Z" fill="#FFFFFF"/>
-      <path d="M89 52H111L113 66H87L89 52Z" fill="#FFFFFF"/>
-      <rect x="65" y="124" width="70" height="10" rx="4" fill="#D97706"/>
-      <circle cx="152" cy="48" r="16" fill="#FEF3C7"/>
-      <path d="M152 38V50M152 55H152.01" stroke="#D97706" stroke-width="3" stroke-linecap="round"/>
-    </svg>
 
-    <h1>Página en construcción</h1>
-    <p>Estamos trabajando en mejoras. Vuelve a intentarlo en unos días.</p>
-  </main>
+<header>
+  <h1>Lector de Voz IA — Subtítulos en Tiempo Real</h1>
+  <p>OCR en el navegador + síntesis de voz local. Listo para GitHub Pages.</p>
+</header>
+
+<div class="grid">
+  <div class="panel">
+    <div class="controls">
+      <button id="btnStart" class="btn btn-primary">1. Seleccionar Ventana del Juego</button>
+      <button id="btnStop" class="btn btn-danger hidden">Detener</button>
+    </div>
+
+    <div class="preview-wrap">
+      <canvas id="preview" width="800" height="120"></canvas>
+    </div>
+
+    <div class="status" id="status">
+      <span>Estado: <span class="sub">Inactivo</span></span>
+    </div>
+    <div class="status" id="statusDetail" style="font-size:0.78rem; color:var(--muted);">Iniciando motor OCR...</div>
+    <div class="status" id="ocrIndicador" style="font-size:0.82rem;">
+      <span class="sub">Última frase leída: </span><span id="ocrTexto" style="color:var(--ok); font-weight:600;">—</span>
+    </div>
+
+    <h2>Ajustes de Captura y Voz</h2>
+    <div class="row">
+      <label>Umbral brillo letra (<span id="threshVal">215</span>)</label>
+      <input id="threshSlider" type="range" min="170" max="250" value="215">
+    </div>
+    <div class="row">
+      <label>Posición vertical Y (<span id="yVal">82 %</span>)</label>
+      <input id="ySlider" type="range" min="0" max="100" value="82">
+    </div>
+    <div class="row">
+      <label>Desplazamiento horizontal X (<span id="xVal">8 %</span>)</label>
+      <input id="xSlider" type="range" min="0" max="100" value="8">
+    </div>
+    <div class="row">
+      <label>Encuadre rápido</label>
+      <select id="encuadrePreset">
+        <option value="personalizado">Personalizado</option>
+        <option value="completo">Ventana completa</option>
+        <option value="derecha">Mitad derecha</option>
+        <option value="izquierda">Mitad izquierda</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>Volumen general (<span id="volVal">100 %</span>)</label>
+      <input id="volSlider" type="range" min="0" max="100" value="100">
+    </div>
+    <div class="voices-test">
+      <button id="btnTestH" class="btn btn-secondary">Probar Hombre</button>
+      <button id="btnTestM" class="btn btn-secondary">Probar Mujer</button>
+      <button id="btnSimular" class="btn btn-primary">Simular subtítulo</button>
+    </div>
+    <div class="row" style="margin-top:2px;">
+      <span id="estadoVoz" style="font-size:0.75rem; color:var(--muted);">Voz: Cargando...</span>
+    </div>
+
+    <div class="muted-note">
+      En el selector elige <b>"Ventana"</b> o <b>"Pestaña"</b> del vídeo/juego (no "Pantalla completa") para que no corte la mitad izquierda del texto.
+    </div>
+  </div>
+
+  <div class="panel chars-panel">
+    <h2>Personajes</h2>
+    <div id="charsList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
+    <div class="row" style="margin-top:6px;">
+      <input id="charName" type="text" placeholder="Nombre del personaje" style="flex:1;padding:6px 8px;background:#0b0c10;border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:0.85rem;">
+      <select id="charGender" style="padding:6px 8px;background:#0b0c10;border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:0.85rem;">
+        <option value="masculino">Hombre</option>
+        <option value="femenino">Mujer</option>
+      </select>
+      <button id="btnAddChar" class="btn btn-primary" style="padding:6px 12px;font-size:0.8rem;">Añadir</button>
+    </div>
+    <button id="btnResetChars" class="btn btn-secondary" style="margin-top:6px;font-size:0.8rem;">Restaurar predeterminados</button>
+  </div>
+</div>
+
+<canvas id="procCanvas" class="hidden"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  const state = {
+    running: false,
+    stream: null,
+    videoTrack: null,
+    worker: null,
+    lastText: '',
+    historial: [],
+    ultimoSubtitulo: '',
+    voices: [],
+    vozHombre: null,
+    vozMujer: null,
+    volumen: 1,
+    umbral: 215,
+    encuadreY: 82,
+    encuadreX: 8,
+    encuadreModo: 'personalizado',
+    config: {
+      personajes: {
+        'lucia:': 'femenino',
+        'jason:': 'masculino',
+        'brian:': 'masculino',
+        'lori:': 'femenino'
+      }
+    }
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const btnStart = $('btnStart');
+  const btnStop = $('btnStop');
+  const preview = $('preview');
+  const procCanvas = $('procCanvas');
+  const status = $('status');
+  const statusDetail = $('statusDetail');
+  const volSlider = $('volSlider');
+  const volVal = $('volVal');
+  const threshSlider = $('threshSlider');
+  const threshVal = $('threshVal');
+  const ySlider = $('ySlider');
+  const yVal = $('yVal');
+  const xSlider = $('xSlider');
+  const xVal = $('xVal');
+  const encuadrePreset = $('encuadrePreset');
+  const btnTestH = $('btnTestH');
+  const btnTestM = $('btnTestM');
+  const btnSimular = $('btnSimular');
+  const ocrTexto = $('ocrTexto');
+  const charsList = $('charsList');
+  const charName = $('charName');
+  const charGender = $('charGender');
+  const btnAddChar = $('btnAddChar');
+  const btnResetChars = $('btnResetChars');
+
+  const ctxPrev = preview.getContext('2d');
+  const ctxProc = procCanvas.getContext('2d', { willReadFrequently: true });
+
+  window._ultimaUtterance = null;
+  let textoActualmenteHablando = '';
+  let timestampInicioHabla = 0;
+
+  function actualizarEstadoVoz(texto, tipo) {
+    const estadoEl = $('estadoVoz');
+    if (!estadoEl) return;
+    const colores = { ok: 'var(--ok)', danger: 'var(--danger)', muted: 'var(--muted)' };
+    estadoEl.innerHTML = `<span style="color:${colores[tipo] || 'var(--muted)'}">Voz: ${escapeHtml(texto)}</span>`;
+  }
+
+  setInterval(() => {
+    if (window.speechSynthesis && window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+    }
+  }, 400);
+
+  // ==================== VOCES ====================
+  function loadVoices() {
+    if (!window.speechSynthesis) {
+      actualizarEstadoVoz('speechSynthesis no disponible', 'danger');
+      return;
+    }
+    state.voices = window.speechSynthesis.getVoices();
+    const es = (v) => v.lang && v.lang.toLowerCase().startsWith('es');
+    const nombresEs = state.voices.filter(es).map(v => v.name);
+
+    const mascPrefijos = ['pablo', 'raul', 'jorge', 'alvaro', 'dario', 'david', 'diego', 'carlos', 'male'];
+    let vozHombre = null;
+    for (const p of mascPrefijos) {
+      vozHombre = state.voices.find(vo => es(vo) && vo.name.toLowerCase().includes(p));
+      if (vozHombre) break;
+    }
+    state.vozHombre = vozHombre || state.voices.find(es) || null;
+
+    const femPrefijos = ['helena', 'laura', 'sabina', 'elvira', 'monica', 'paulina', 'female'];
+    let vozMujer = null;
+    for (const p of femPrefijos) {
+      vozMujer = state.voices.find(vo => es(vo) && vo.name.toLowerCase().includes(p));
+      if (vozMujer) break;
+    }
+    if (!vozMujer || vozMujer === state.vozHombre) {
+      vozMujer = state.voices.find(vo => es(vo) && vo !== state.vozHombre) || state.vozHombre;
+    }
+    state.vozMujer = vozMujer;
+
+    const h = state.vozHombre ? state.vozHombre.name : 'Sistema';
+    const m = state.vozMujer ? state.vozMujer.name : 'Sistema';
+    const listaEs = nombresEs.length ? nombresEs.join(', ') : '(solo voz por defecto)';
+    actualizarEstadoVoz(`Detectadas: ${listaEs} | H: ${h} | M: ${m}`, 'muted');
+  }
+
+  if (window.speechSynthesis) {
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+    loadVoices();
+  }
+
+  function crearUtterance(texto, esMujer) {
+    const u = new SpeechSynthesisUtterance(texto);
+    const voz = esMujer ? state.vozMujer : state.vozHombre;
+    if (voz) u.voice = voz;
+    u.volume = state.volumen;
+    u.lang = 'es-ES';
+
+    const mismaVoz = !state.vozHombre || !state.vozMujer || state.vozHombre === state.vozMujer;
+    if (mismaVoz) {
+      u.rate = esMujer ? 1.12 : 0.94;
+      u.pitch = esMujer ? 1.18 : 0.70;
+    } else {
+      u.rate = esMujer ? 1.10 : 1.0;
+      u.pitch = esMujer ? 1.05 : 0.88;
+    }
+    return u;
+  }
+
+  function hablarTexto(texto, esMujer) {
+    if (!window.speechSynthesis || !texto) return;
+
+    if (textoActualmenteHablando) {
+      const sim = secuenciaSimilitud(texto, textoActualmenteHablando);
+      const tiempoHablando = performance.now() - timestampInicioHabla;
+      if (sim > 0.65 && tiempoHablando < 1800) return;
+    }
+
+    window.speechSynthesis.cancel();
+    setTimeout(() => {
+      try { window.speechSynthesis.resume(); } catch (e) {}
+      const u = crearUtterance(texto, esMujer);
+
+      u.onstart = () => {
+        textoActualmenteHablando = texto;
+        timestampInicioHabla = performance.now();
+        actualizarEstadoVoz(`Hablando (${esMujer ? 'Mujer' : 'Hombre'})`, 'ok');
+      };
+      u.onend = () => {
+        if (textoActualmenteHablando === texto) {
+          textoActualmenteHablando = '';
+          timestampInicioHabla = 0;
+        }
+        actualizarEstadoVoz('Esperando...', 'muted');
+      };
+      u.onerror = (e) => {
+        actualizarEstadoVoz('Error de voz: ' + e.error, 'danger');
+        textoActualmenteHablando = '';
+      };
+
+      window._ultimaUtterance = u;
+      window.speechSynthesis.speak(u);
+    }, 45);
+  }
+
+  function hablarPrueba(texto, esMujer) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    setTimeout(() => {
+      try { window.speechSynthesis.resume(); } catch (e) {}
+      const u = crearUtterance(texto, esMujer);
+      const vNom = u.voice ? u.voice.name : 'Sistema';
+      u.onstart = () => actualizarEstadoVoz(`Prueba ${esMujer ? 'Mujer' : 'Hombre'} (${vNom})`, 'ok');
+      u.onend = () => actualizarEstadoVoz('Esperando...', 'muted');
+      window._ultimaUtterance = u;
+      window.speechSynthesis.speak(u);
+    }, 45);
+  }
+
+  btnTestH?.addEventListener('click', () => hablarPrueba('Cuenta, ¿qué te toca hoy? ¿Más de lo mismo?', false));
+  btnTestM?.addEventListener('click', () => hablarPrueba('Lanzadera esa. Siempre llega tarde.', true));
+
+  btnSimular?.addEventListener('click', () => {
+    hablarPrueba('Jason: Cuenta, ¿qué te toca hoy? ¿Más de lo mismo?', false);
+    setTimeout(() => hablarPrueba('Lucia: Vamos allá', true), 2500);
+  });
+
+  volSlider?.addEventListener('input', () => {
+    state.volumen = parseInt(volSlider.value, 10) / 100;
+    volVal.textContent = volSlider.value + ' %';
+  });
+
+  threshSlider?.addEventListener('input', () => {
+    state.umbral = parseInt(threshSlider.value, 10);
+    threshVal.textContent = state.umbral;
+  });
+
+  ySlider?.addEventListener('input', () => {
+    state.encuadreY = parseInt(ySlider.value, 10);
+    yVal.textContent = state.encuadreY + ' %';
+    state.encuadreModo = 'personalizado';
+    encuadrePreset.value = 'personalizado';
+    guardarEncuadre();
+  });
+
+  xSlider?.addEventListener('input', () => {
+    state.encuadreX = parseInt(xSlider.value, 10);
+    xVal.textContent = state.encuadreX + ' %';
+    state.encuadreModo = 'personalizado';
+    encuadrePreset.value = 'personalizado';
+    guardarEncuadre();
+  });
+
+  encuadrePreset?.addEventListener('change', () => {
+    const p = encuadrePreset.value;
+    if (p === 'completo') {
+      state.encuadreY = 0; state.encuadreX = 0;
+      ySlider.value = 0; xSlider.value = 0;
+    } else if (p === 'derecha') {
+      state.encuadreY = 0; state.encuadreX = 50;
+      ySlider.value = 0; xSlider.value = 50;
+    } else if (p === 'izquierda') {
+      state.encuadreY = 0; state.encuadreX = 0;
+      ySlider.value = 0; xSlider.value = 0;
+    }
+    yVal.textContent = state.encuadreY + ' %';
+    xVal.textContent = state.encuadreX + ' %';
+    state.encuadreModo = p;
+    guardarEncuadre();
+  });
+
+  // ==================== PERSONAJES ====================
+  function cargarConfig() {
+    try {
+      const raw = localStorage.getItem('lvz_personajes');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') state.config.personajes = parsed;
+      }
+    } catch (e) {}
+    renderChars();
+  }
+  function guardarConfig() {
+    try { localStorage.setItem('lvz_personajes', JSON.stringify(state.config.personajes)); } catch (e) {}
+  }
+  function guardarEncuadre() {
+    try {
+      localStorage.setItem('lvz_encuadre', JSON.stringify({
+        y: state.encuadreY, x: state.encuadreX, modo: state.encuadreModo
+      }));
+    } catch (e) {}
+  }
+  function cargarEncuadre() {
+    try {
+      const raw = localStorage.getItem('lvz_encuadre');
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (typeof p.y === 'number') state.encuadreY = p.y;
+        if (typeof p.x === 'number') state.encuadreX = p.x;
+        if (p.modo) state.encuadreModo = p.modo;
+        ySlider.value = state.encuadreY;
+        yVal.textContent = state.encuadreY + ' %';
+        xSlider.value = state.encuadreX;
+        xVal.textContent = state.encuadreX + ' %';
+        encuadrePreset.value = state.encuadreModo;
+      }
+    } catch (e) {}
+  }
+
+  function renderChars() {
+    charsList.innerHTML = '';
+    for (const [nombre, genero] of Object.entries(state.config.personajes)) {
+      const div = document.createElement('div');
+      div.className = 'char-item';
+      div.innerHTML = `
+        <input type="text" value="${escapeHtml(nombre.replace(':', ''))}" data-orig="${escapeHtml(nombre)}">
+        <select>
+          <option value="masculino" ${genero === 'masculino' ? 'selected' : ''}>Hombre</option>
+          <option value="femenino" ${genero === 'femenino' ? 'selected' : ''}>Mujer</option>
+        </select>
+        <button class="btn-remove">Eliminar</button>
+      `;
+      const inp = div.querySelector('input');
+      const sel = div.querySelector('select');
+      const rem = div.querySelector('.btn-remove');
+      div.dataset.orig = nombre;
+
+      inp.addEventListener('change', () => {
+        const nuevo = inp.value.trim().toLowerCase() + ':';
+        if (nuevo === ':') return;
+        delete state.config.personajes[div.dataset.orig];
+        state.config.personajes[nuevo] = sel.value;
+        div.dataset.orig = nuevo;
+        guardarConfig();
+      });
+      sel.addEventListener('change', () => {
+        const nuevo = inp.value.trim().toLowerCase() + ':';
+        delete state.config.personajes[div.dataset.orig];
+        state.config.personajes[nuevo] = sel.value;
+        div.dataset.orig = nuevo;
+        guardarConfig();
+      });
+      rem.addEventListener('click', () => {
+        delete state.config.personajes[div.dataset.orig];
+        guardarConfig();
+        renderChars();
+      });
+      charsList.appendChild(div);
+    }
+  }
+
+  function escapeHtml(t) {
+    return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"'"}[c]));
+  }
+
+  btnAddChar?.addEventListener('click', () => {
+    const n = charName.value.trim().toLowerCase();
+    if (!n) return;
+    state.config.personajes[n + ':'] = charGender.value;
+    guardarConfig();
+    renderChars();
+    charName.value = '';
+  });
+
+  btnResetChars?.addEventListener('click', () => {
+    state.config.personajes = {
+      'lucia:': 'femenino',
+      'jason:': 'masculino',
+      'brian:': 'masculino',
+      'lori:': 'femenino'
+    };
+    guardarConfig();
+    renderChars();
+  });
+
+  // ==================== LIMPIEZA Y FILTROS ====================
+  const BUTTONS_TO_IGNORE = [
+    'AÑADIR','QUITAR','CERRAR','DERECHA','IZQUIERDA','ARRIBA','ABAJO',
+    'SELECCIONAR','VOLVER','ESTUDIO','WINDOWS','POWERSHELL','BUSCAR',
+    'DLSS','RCAS','AMD','HDR','FPS'
+  ];
+
+  function limpiarTexto(t) {
+    return t.replace(/[«»|\[\]~`_*#@\\/<>{}=^]/g, '')
+      .replace(/^\s*j([A-ZÁÉÍÓÚÑ])/, '¡$1')
+      .replace(/hernos/gi, 'hemos')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function esTextoBasuraOCR(texto, tienePersonaje) {
+    if (!texto) return true;
+    const palabras = texto.trim().split(/\s+/).filter(Boolean);
+    if (!palabras.length) return true;
+
+    const esPalabraLimpia = /^[.,:;¿?¡!"'()-]*[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]{2,}[.,:;¿?!"'()-]*$/;
+    const nLimpias = palabras.filter(p => esPalabraLimpia.test(p)).length;
+
+    if (tienePersonaje && nLimpias >= 1) return false;
+    if (nLimpias / palabras.length < 0.55) return true;
+    return false;
+  }
+
+  function esTextoValido(texto) {
+    if (!texto || texto.length < 4) return false;
+    if (!/[a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,}/.test(texto)) return false;
+    const upper = texto.toUpperCase();
+    return !BUTTONS_TO_IGNORE.some(b => upper.includes(b));
+  }
+
+  function secuenciaSimilitud(a, b) {
+    if (!a || !b) return 0;
+    const s1 = a.toLowerCase();
+    const s2 = b.toLowerCase();
+    if (s1 === s2) return 1.0;
+    const w1 = s1.split(/\s+/);
+    const w2 = new Set(s2.split(/\s+/));
+    let comunes = 0;
+    for (const w of w1) if (w2.has(w)) comunes++;
+    return comunes / Math.max(w1.length, w2.size);
+  }
+
+  function extraerHablante(texto) {
+    const t = texto.trim();
+    const tLower = t.toLowerCase();
+    const claves = Object.keys(state.config.personajes);
+
+    for (const clave of claves) {
+      if (tLower.startsWith(clave)) {
+        return { nombre: clave, resto: t.slice(clave.length).trim() };
+      }
+    }
+
+    const primeraPalabra = tLower.split(/[\s.:;]+/)[0];
+    for (const clave of claves) {
+      const nombreBase = clave.replace(':', '').toLowerCase();
+      if (primeraPalabra === nombreBase) {
+        const regex = new RegExp(`^${nombreBase}[.:;\\s]+`, 'i');
+        return { nombre: clave, resto: t.replace(regex, '').trim() };
+      }
+    }
+
+    const m = /^([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,18}):\s*(.+)$/.exec(t);
+    if (m) return { nombre: m[1].toLowerCase() + ':', resto: m[2].trim() };
+
+    return { nombre: null, resto: t };
+  }
+
+  function yaLeida(texto) {
+    return state.historial.some(a => a === texto || secuenciaSimilitud(texto, a) >= 0.78);
+  }
+
+  function registrarLeida(texto) {
+    state.historial.push(texto);
+    if (state.historial.length > 5) state.historial.shift();
+  }
+
+  // ==================== FILTRO DE SUBTÍTULOS (Brillo + Contorno oscuro) ====================
+  function preprocesarSubtitulos(imgData, umbral, w, h) {
+    const d = imgData.data;
+    const mask = new Uint8Array(w * h);
+
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+      const r = d[i], g = d[i+1], b = d[i+2];
+      const esBlanco = r >= umbral && g >= umbral && b >= umbral;
+      const esAmarillo = r >= umbral && g >= (umbral - 25) && b < 140;
+      if (esBlanco || esAmarillo) mask[p] = 1;
+    }
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x;
+        const idx = p * 4;
+        let esLetra = false;
+
+        if (mask[p] === 1) {
+          const x0 = Math.max(0, x - 5);
+          const x1 = Math.min(w - 1, x + 5);
+          const y0 = Math.max(0, y - 5);
+          const y1 = Math.min(h - 1, y + 5);
+          for (let ny = y0; ny <= y1 && !esLetra; ny += 2) {
+            for (let nx = x0; nx <= x1; nx += 2) {
+              const nIdx = (ny * w + nx) * 4;
+              if (d[nIdx] < 75 && d[nIdx + 1] < 75 && d[nIdx + 2] < 75) {
+                esLetra = true;
+                break;
+              }
+            }
+          }
+        }
+
+        if (esLetra) {
+          d[idx] = 0; d[idx+1] = 0; d[idx+2] = 0; d[idx+3] = 255;
+        } else {
+          d[idx] = 255; d[idx+1] = 255; d[idx+2] = 255; d[idx+3] = 255;
+        }
+      }
+    }
+    return imgData;
+  }
+
+  // ==================== CAPTURA Y BUCLE ====================
+  async function iniciarCaptura() {
+    try {
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        const silencio = new SpeechSynthesisUtterance('');
+        silencio.volume = 0;
+        window.speechSynthesis.speak(silencio);
+      }
+
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      state.stream = stream;
+      state.videoTrack = stream.getVideoTracks()[0];
+
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      await video.play();
+
+      state.running = true;
+      btnStart.classList.add('hidden');
+      btnStop.classList.remove('hidden');
+      status.innerHTML = 'Estado: <span class="sub pulse">Capturando...</span>';
+
+      loop(video);
+    } catch (err) {
+      statusDetail.textContent = 'Error al capturar pantalla: ' + err.message;
+    }
+  }
+
+  function detenerCaptura() {
+    state.running = false;
+    if (state.videoTrack) state.videoTrack.stop();
+    if (state.stream) state.stream.getTracks().forEach(t => t.stop());
+    state.videoTrack = null;
+    state.stream = null;
+
+    btnStart.classList.remove('hidden');
+    btnStop.classList.add('hidden');
+    status.innerHTML = 'Estado: <span class="sub">Detenido</span>';
+    statusDetail.textContent = 'La captura se ha detenido.';
+  }
+
+  btnStart?.addEventListener('click', iniciarCaptura);
+  btnStop?.addEventListener('click', detenerCaptura);
+
+  let tesseractListo = false;
+  async function initTesseract() {
+    try {
+      if (typeof window.Tesseract === 'undefined') {
+        statusDetail.textContent = 'Error: No se cargó Tesseract desde CDN. Comprueba tu conexión.';
+        return;
+      }
+      statusDetail.textContent = 'Descargando idioma español para OCR...';
+      state.worker = await window.Tesseract.createWorker('spa', 1, {
+        workerPath: './worker.min.js',
+        logger: () => {}
+      });
+      await state.worker.setParameters({ tessedit_pageseg_mode: '6' });
+      tesseractListo = true;
+      statusDetail.textContent = 'OCR listo. Pulsa "1. Seleccionar Ventana del Juego".';
+    } catch (e) {
+      statusDetail.textContent = 'Error iniciando OCR: ' + e.message;
+    }
+  }
+  initTesseract();
+
+  async function loop(video) {
+    if (!state.running) return;
+
+    if (video.videoWidth > 0 && video.videoHeight > 0) {
+      try {
+        const t0 = performance.now();
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+
+        const yPct = state.encuadreY / 100;
+        const xPct = state.encuadreX / 100;
+        const top = Math.round(h * yPct);
+        const bottom = Math.round(h * (yPct + 0.15));
+        const left = Math.round(w * xPct);
+        const right = Math.round(w * (xPct + 0.84));
+        const cropW = right - left;
+        const cropH = bottom - top;
+
+        const scale = 2;
+        const procW = cropW * scale;
+        const procH = cropH * scale;
+
+        procCanvas.width = procW;
+        procCanvas.height = procH;
+        ctxProc.drawImage(video, left, top, cropW, cropH, 0, 0, procW, procH);
+
+        const imgData = ctxProc.getImageData(0, 0, procW, procH);
+        preprocesarSubtitulos(imgData, state.umbral, procW, procH);
+        ctxProc.putImageData(imgData, 0, 0);
+
+        preview.width = procW;
+        preview.height = procH;
+        ctxPrev.drawImage(procCanvas, 0, 0);
+
+        if (tesseractListo && state.worker) {
+          const res = await state.worker.recognize(procCanvas);
+          const textoOcr = (res.data && res.data.text) ? res.data.text.trim() : '';
+          const lat = performance.now() - t0;
+
+          if (textoOcr.length > 2) {
+            const limpio = limpiarTexto(textoOcr);
+            const { nombre, resto } = extraerHablante(limpio);
+            const textoParaLeer = nombre ? resto : limpio;
+
+            status.innerHTML = `Estado: <span class="sub">Detectado</span> (<span class="lat">${lat.toFixed(0)} ms</span>)`;
+            statusDetail.innerHTML = `
+              <span class="sub">OCR: </span>${escapeHtml(limpio)}<br>
+              <span class="sub">Personaje: </span><span class="char">${escapeHtml(nombre || '—')}</span>
+            `;
+
+            if (esTextoValido(textoParaLeer) && !esTextoBasuraOCR(textoParaLeer, nombre !== null)) {
+              let confirmado = nombre !== null;
+              if (!confirmado) {
+                if (state.ultimoSubtitulo && secuenciaSimilitud(textoParaLeer, state.ultimoSubtitulo) >= 0.75) {
+                  confirmado = true;
+                } else {
+                  state.ultimoSubtitulo = textoParaLeer;
+                }
+              }
+
+              if (confirmado && textoParaLeer !== state.lastText && !yaLeida(textoParaLeer)) {
+                state.lastText = textoParaLeer;
+                state.ultimoSubtitulo = textoParaLeer;
+                registrarLeida(textoParaLeer);
+
+                const genero = nombre ? state.config.personajes[nombre.toLowerCase()] : null;
+                const esMujer = genero === 'femenino';
+                hablarTexto(textoParaLeer, esMujer);
+                if (ocrTexto) ocrTexto.textContent = textoParaLeer;
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    setTimeout(() => loop(video), 120);
+  }
+
+  window.addEventListener('beforeunload', () => {
+    if (state.videoTrack) state.videoTrack.stop();
+    if (state.stream) state.stream.getTracks().forEach(t => t.stop());
+    if (state.worker) state.worker.terminate();
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  });
+
+  cargarConfig();
+  cargarEncuadre();
+})();
+</script>
+
 </body>
 </html>
