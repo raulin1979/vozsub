@@ -31,11 +31,11 @@
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
     }
 
-    .contenedor img {
-      max-width: 100%;
+    .ilustracion {
+      width: 180px;
       height: auto;
-      border-radius: 12px;
-      margin-bottom: 24px;
+      margin: 0 auto 24px;
+      display: block;
     }
 
     h1 {
@@ -51,10 +51,17 @@
 </head>
 <body>
   <main class="contenedor">
-    <img
-      src="en-construccion.jpg"
-      alt="Ilustración de una web en construcción"
-    >
+    <!-- Imagen vectorial integrada (no requiere archivos externos) -->
+    <svg class="ilustracion" viewBox="0 0 200 160" fill="none" xmlns="http://w3.org" role="img" aria-label="Ilustración de página en construcción">
+      <rect x="20" y="130" width="160" height="10" rx="5" fill="#E5E7EB"/>
+      <path d="M75 130L92 35H108L125 130H75Z" fill="#F59E0B"/>
+      <path d="M84 80H116L119 98H81L84 80Z" fill="#FFFFFF"/>
+      <path d="M89 52H111L113 66H87L89 52Z" fill="#FFFFFF"/>
+      <rect x="65" y="124" width="70" height="10" rx="4" fill="#D97706"/>
+      <circle cx="152" cy="48" r="16" fill="#FEF3C7"/>
+      <path d="M152 38V50M152 55H152.01" stroke="#D97706" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+
     <h1>Página en construcción</h1>
     <p>Estamos trabajando en mejoras. Vuelve a intentarlo en unos días.</p>
   </main>
