@@ -658,21 +658,24 @@
   // ==================== CAPTURA DE PANTALLA ====================
   async function iniciarCaptura() {
     try {
-      // Inicializar Web Audio TTS (meSpeak) - funciona SIN foco en Brave/Chrome/Edge
-      // Esto incluye: AudioContext + desbloqueo + oscilador silencioso + meSpeak
-      await inicializarWebAudioTTS();
-
+      // 1. Solicitar captura de pantalla directamente (pide al usuario elegir ventana).
       const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { cursor: 'never' },
+        video: true,
         audio: false
       });
       state.stream = stream;
       const track = stream.getVideoTracks()[0];
       state.videoTrack = track;
 
-      const pc = new RTCPeerConnection();
-      const receiver = pc.addTrack(track, stream);
-      const rtpSender = pc.getSenders().find(s => s.track === track);
+      // 2. Inicializar Web Audio TTS (opcional: no bloquea la captura si falla).
+      try {
+        await inicializarWebAudioTTS();
+        statusDetail.textContent = 'Ventana seleccionada. OCR leyendo la franja inferior...';
+      } catch (e) {
+        console.warn('[WebAudio TTS] No se pudo inicializar (continuando sin voz web):', e);
+        statusDetail.textContent = 'Captura iniciada. Voz web no disponible: ' + e.message;
+      }
+
       // Usar un video element para leer frames
       const video = document.createElement('video');
       video.srcObject = stream;
@@ -682,7 +685,6 @@
       btnStart.classList.add('hidden');
       btnStop.classList.remove('hidden');
       status.innerHTML = 'Estado: <span class="sub pulse">Capturando...</span>';
-      statusDetail.textContent = 'Selecciona la ventana del juego y el OCR comenzará a leer la franja inferior.';
 
       video.onloadedmetadata = () => {
         procCanvas.width = video.videoWidth;
@@ -692,7 +694,10 @@
         loop(video);
       };
     } catch (err) {
-      alert('No se pudo acceder a la captura de pantalla: ' + err);
+      const msg = 'No se pudo acceder a la captura de pantalla: ' + err;
+      console.error(msg);
+      statusDetail.textContent = msg;
+      alert(msg);
     }
   }
 
