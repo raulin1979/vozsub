@@ -215,6 +215,13 @@
   const ctxPrev = preview.getContext('2d');
   const ctxProc = procCanvas.getContext('2d');
 
+  // Desbloqueo automático de speechSynthesis en Chrome/Brave cuando la pestaña está en segundo plano
+  setInterval(() => {
+    if (window.speechSynthesis && window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+    }
+  }, 500);
+
   // ==================== CARGAR CONFIG DESDE localStorage ====================
   function cargarConfig() {
     try {
@@ -325,6 +332,7 @@
   function hablar(texto, esMujer) {
     if (!window.speechSynthesis) return;
     window.speechSynthesis.cancel();
+    window.speechSynthesis.resume();
     const u = new SpeechSynthesisUtterance(texto);
     const voz = esMujer ? state.vozMujer : state.vozHombre;
     if (voz) u.voice = voz;
@@ -531,26 +539,59 @@
       try {
         const t0 = performance.now();
 
-        // Dibujar frame en canvas de vista previa
+        // Dibujar frame en canvas de vista previa (toda la pantalla)
         ctxPrev.drawImage(video, 0, 0, preview.width, preview.height);
 
-        // Recortar franja inferior (76%-95% de altura)
-        const w = procCanvas.width;
-        const h = procCanvas.height;
-        const top = Math.round(h * 0.76);
-        const bottom = Math.round(h * 0.95);
-        const left = Math.round(w * 0.11);
-        const right = Math.round(w * 0.89);
+        // Recortar estrictamente la franja inferior de subtítulos (15% inferior, 70% central)
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+        const top = Math.round(h * 0.82);
+        const bottom = Math.round(h * 0.97);
+        const left = Math.round(w * 0.15);
+        const right = Math.round(w * 0.85);
         const cropW = right - left;
         const cropH = bottom - top;
 
-        ctxProc.drawImage(video, left, top, cropW, cropH, 0, 0, procCanvas.width, procCanvas.height);
-        const imgData = ctxProc.getImageData(0, 0, procCanvas.width, procCanvas.height);
-        aplicarMascaraContraste(imgData);
+        // Escalar a máximo 900px de ancho para Tesseract.js (más rápido)
+        const maxProcW = 900;
+        const scale = cropW > maxProcW ? maxProcW / cropW : 1;
+        const procW = Math.round(cropW * scale);
+        const procH = Math.round(cropH * scale);
+
+        procCanvas.width = procW;
+        procCanvas.height = procH;
+
+        // Dibujar la franja recortada y escalada en el canvas de procesamiento
+        ctxProc.drawImage(video, left, top, cropW, cropH, 0, 0, procW, procH);
+        const imgData = ctxProc.getImageData(0, 0, procW, procH);
+
+        // Binarización óptima: texto negro sobre fondo blanco puro
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i+1], b = d[i+2];
+          const blanco = r > 200 && g > 200 && b > 200;
+          const brillo = Math.max(r, g, b);
+          const rango = Math.max(r, g, b) - Math.min(r, g, b);
+          const color = brillo > 180 && rango > 60;
+          if (blanco || color) {
+            d[i] = 0; d[i+1] = 0; d[i+2] = 0; d[i+3] = 255; // NEGRO (texto)
+          } else {
+            d[i] = 255; d[i+1] = 255; d[i+2] = 255; d[i+3] = 255; // BLANCO PURO (fondo)
+          }
+        }
         ctxProc.putImageData(imgData, 0, 0);
 
-        // Vista previa de la franja recortada (opcional: dibujar pequeña)
-        // (ya se muestra en procCanvas, oculto)
+        // Dibujar exactamente esa franja procesada en el canvas de vista previa
+        // para que el usuario vea qué están leyendo los ojos del OCR
+        const previewScale = Math.min(preview.width / procW, preview.height / procH);
+        const previewW = Math.round(procW * previewScale);
+        const previewH = Math.round(procH * previewScale);
+        const previewX = Math.round((preview.width - previewW) / 2);
+        const previewY = Math.round((preview.height - previewH) / 2);
+        ctxPrev.clearRect(0, 0, preview.width, preview.height);
+        ctxPrev.fillStyle = '#000';
+        ctxPrev.fillRect(0, 0, preview.width, preview.height);
+        ctxPrev.drawImage(procCanvas, previewX, previewY, previewW, previewH);
 
         if (tesseractListo && state.worker) {
           const res = await state.worker.recognize(procCanvas);
@@ -563,14 +604,25 @@
             const { nombre, resto } = extraerHablante(limpio);
             const textoParaLeer = nombre ? resto : limpio;
 
-            // Actualizar indicador de estado
-            estadoActualizar(limpio, nombre, lat);
+            // Actualizar indicador de estado - mostrar tanto texto crudo como limpio
+            estadoActualizar(textoOcr, limpio, nombre, lat);
 
             if (!esTextoValido(textoParaLeer)) {
               requestAnimationFrame(() => loop(video));
               return;
             }
-            if (esTextoBasuraOCR(textoParaLeer)) {
+
+            // Ajuste fino del filtro: si detecta Nombre: conocido, dejar pasar si tiene >=2 palabras limpias
+            const claves = Object.keys(state.config.personajes).map(k => k.toLowerCase());
+            const tieneNombreConocido = claves.some(c => textoParaLeer.toLowerCase().startsWith(c));
+            let esBasura = esTextoBasuraOCR(textoParaLeer);
+            if (tieneNombreConocido) {
+              const palabras = textoParaLeer.split();
+              const esPalabraLimpia = /^[.,:;¿?¡!"'()-]*[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]+[.,:;¿?!"'()-]*$/;
+              const nLimpias = palabras.filter(p => esPalabraLimpia.test(p)).length;
+              if (nLimpias >= 2) esBasura = false;
+            }
+            if (esBasura) {
               requestAnimationFrame(() => loop(video));
               return;
             }
@@ -613,10 +665,11 @@
     requestAnimationFrame(() => loop(video));
   }
 
-  function estadoActualizar(texto, personaje, lat) {
+  function estadoActualizar(textoOcr, textoLimpio, personaje, lat) {
     status.innerHTML = `Estado: <span class="sub">Detectado</span>`;
     statusDetail.innerHTML = `
-      <span class="sub">Último: </span><span class="sub">${escapeHtml(texto)}</span><br>
+      <span class="sub">OCR crudo: </span><span class="sub">${escapeHtml(textoOcr)}</span><br>
+      <span class="sub">Texto limpio: </span><span class="sub">${escapeHtml(textoLimpio)}</span><br>
       <span class="sub">Personaje: </span><span class="char">${escapeHtml(personaje || '—')}</span>
       <span class="sub">Latencia: </span><span class="lat">${lat.toFixed(0)} ms</span>
     `;
